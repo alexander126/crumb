@@ -7,6 +7,22 @@ Semantic Versioning while the public API is released.
 
 ### Changed
 
+- **Screenshots are attached in full by default.** `privacy.maskAllTextInputs`
+  (Swift, Kotlin, and React Native) now defaults to `false`, so text inputs are
+  no longer masked unless the application turns the option on. An application
+  that relies on text-input masking must set `maskAllTextInputs: true` before
+  upgrading. Regions marked with `crumbMaskInScreenshots` or
+  `maskInCrumbScreenshots()` are still masked with the default options.
+- A report records its screenshot as masked (`redaction_state: "masked"`,
+  `privacy.screenshot_masking: "applied"`) only when the application asked for
+  something to be hidden on that capture: `maskAllTextInputs` is on, or the
+  screen holds a marked region. A full screenshot is recorded as
+  `not_applicable`. The reporter's screenshot labels follow the same rule.
+- `privacy.maskScreenshotsBeforeUpload: false` now turns screenshot masking off
+  completely and attaches the full screenshot, marked regions included. Before,
+  it only changed the recorded masking state and marked regions were still
+  masked. An application that set it to `false` and relies on marked regions
+  must remove that setting.
 - The reporter now sends a report straight from the form. The review step that
   listed the attached evidence and technical detail is skipped by default, and
   the Android form no longer shows the collected-context row. The collected

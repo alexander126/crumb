@@ -53,8 +53,13 @@ arbitrary application network bodies.
 
 ## On-device minimization
 
-Text inputs and host-marked sensitive regions are rendered opaque before a
-screenshot is encoded. The unmasked image is not persisted or uploaded. Logs
+A screenshot shows the screen in full unless the host application asks for
+masking. Regions the host marks as sensitive are rendered opaque before the
+screenshot is encoded, and `maskAllTextInputs: true` does the same for every
+text input; the image from before masking is then not persisted or uploaded.
+`maskScreenshotsBeforeUpload: false` attaches the full screenshot even where a
+region is marked. Each report records whether its screenshot was masked, and
+the person reporting can remove the screenshot before sending. Logs
 are constrained by age, count, and bytes and are sanitized on-device for known
 credentials, authorization values, email addresses, payment-card-shaped
 numbers, URL credentials and query values, and control characters.

@@ -70,7 +70,7 @@ final class CrumbReactNative: HybridCrumbReactNativeSpec {
                     renderingEnabled: payload.diagnostics?.renderingEnabled ?? false
                 ),
                 privacy: CrumbPrivacyOptions(
-                    maskAllTextInputs: payload.privacy?.maskAllTextInputs ?? true,
+                    maskAllTextInputs: payload.privacy?.maskAllTextInputs ?? false,
                     maskScreenshotsBeforeUpload:
                         payload.privacy?.maskScreenshotsBeforeUpload ?? true
                 ),

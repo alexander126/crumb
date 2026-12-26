@@ -10,7 +10,7 @@ The demo exercises:
 - one-time `Crumb.installReporter()` lifecycle installation;
 - programmatic and physical-device shake invocation;
 - screenshot capture before reporter presentation;
-- default masking of text inputs;
+- opt-in masking of text inputs (`maskAllTextInputs: true`);
 - one-time CPU, memory, app-thread, thermal, and network diagnostics;
 - optional CPU pressure in the demo app to validate report-time capture;
 - a native report form;

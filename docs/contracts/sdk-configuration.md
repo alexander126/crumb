@@ -15,6 +15,7 @@ an extra required argument to native initializers or the React Native API.
 | Reporter fields | `reporter.visibleFields` | `reporter.visibleFields` | `reporter.visibleFields` |
 | Review step | `reporter.reviewBeforeSending` (default `false`) | `reporter.reviewBeforeSending` (default `false`) | `reporter.reviewBeforeSending` (default `false`) |
 | Optional evidence | `evidence` | `evidence` | `evidence` |
+| Screenshot masking | `privacy.maskAllTextInputs` (default `false`), `privacy.maskScreenshotsBeforeUpload` (default `true`) | `privacy.maskAllTextInputs` (default `false`), `privacy.maskScreenshotsBeforeUpload` (default `true`) | `privacy.maskAllTextInputs` (default `false`), `privacy.maskScreenshotsBeforeUpload` (default `true`) |
 | App/release identity | `application`, `release` | `application`, `release` | `application`, `release` |
 | Custom context | `customContext` | `customContext` | `customContext` |
 | Workspace policy | `workspacePolicy` | `workspacePolicy` | `workspacePolicy` |
@@ -29,6 +30,13 @@ By default the reporter sends a report straight from the form. Setting
 `reporter.reviewBeforeSending` adds a review step that lists the attached
 evidence, with its technical detail, before the report is sent. The option only
 changes what the user is shown; it never changes what is collected.
+
+Screenshots are attached in full by default. Host-marked regions are masked;
+`privacy.maskAllTextInputs: true` also masks every text input;
+`privacy.maskScreenshotsBeforeUpload: false` is the master switch that attaches
+the full screenshot with nothing masked. Only local configuration changes
+masking.
+See the [screenshot artifact contract](screenshot-artifacts.md#masking-options).
 
 The default configuration preserves existing integrations: system appearance,
 category and description fields, locally enabled screenshot/performance/network/

@@ -33,8 +33,8 @@ The application supplies its project write key, environment, native release
 identity, and ingestion URL through `CrumbConfiguration`. Leaving the ingestion
 URL unset keeps submitted reports in the app-private durable queue.
 
-Crumb masks `UITextField` and `UITextView` automatically. Additional UIKit and
-SwiftUI regions can opt into masking:
+Screenshots are attached in full unless the application asks for masking.
+UIKit and SwiftUI regions opt into masking:
 
 ```swift
 paymentCardView.crumbMaskInScreenshots = true
@@ -42,6 +42,11 @@ paymentCardView.crumbMaskInScreenshots = true
 PaymentCardView()
     .crumbMaskInScreenshots()
 ```
+
+`CrumbPrivacyOptions(maskAllTextInputs: true)` also masks every `UITextField`
+and `UITextView`; it is off by default.
+`CrumbPrivacyOptions(maskScreenshotsBeforeUpload: false)` attaches the full
+screenshot with nothing masked, marked regions included.
 
 `CrumbReporterOptions` controls system/light/dark appearance and the optional
 category field. `evidence` is a local allowlist for optional sources. Custom

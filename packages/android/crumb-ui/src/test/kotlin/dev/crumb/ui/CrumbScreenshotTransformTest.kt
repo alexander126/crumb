@@ -126,7 +126,6 @@ class CrumbScreenshotTransformTest {
             capture = CrumbCaptureOptions(maximumScreenshotDimension = 4_096),
             privacy = CrumbPrivacyOptions(
                 maskAllTextInputs = automaticTextInput,
-                maskScreenshotsBeforeUpload = false,
             ),
         ))
         val encoded = requireNotNull(BitmapFactory.decodeByteArray(

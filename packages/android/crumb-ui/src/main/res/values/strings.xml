@@ -27,6 +27,7 @@
     <string name="crumb_preparing_screenshot">Preparing screenshot…</string>
     <string name="crumb_ready_to_review">Ready to review · nothing has been sent.</string>
     <string name="crumb_screenshot_preview">Masked screenshot preview</string>
+    <string name="crumb_screenshot_preview_unmasked">Screenshot preview</string>
     <string name="crumb_screenshot_attached">Screenshot attached</string>
     <string name="crumb_screenshot_attached_masked">Screenshot attached. Sensitive fields masked.</string>
     <string name="crumb_screenshot_attached_unmasked">Screenshot attached.</string>

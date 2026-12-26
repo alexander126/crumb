@@ -83,8 +83,8 @@ private final class CrumbReporterPresenter: NSObject, UIAdaptivePresentationCont
             screenshotArtifact.maskingState
         } else if settings.evidence.contains(.screenshot)
                     && settings.capture.screenshot
-                    && (settings.privacy.maskAllTextInputs
-                        || settings.privacy.maskScreenshotsBeforeUpload) {
+                    && settings.privacy.maskScreenshotsBeforeUpload
+                    && settings.privacy.maskAllTextInputs {
             .failed
         } else {
             .notApplicable
@@ -831,7 +831,9 @@ private final class ReporterViewController: UIViewController, UITextViewDelegate
             imageView.layer.cornerRadius = 7
             imageView.layer.cornerCurve = .continuous
             imageView.clipsToBounds = true
-            imageView.accessibilityLabel = crumbLocalized("Masked screenshot preview")
+            imageView.accessibilityLabel = screenshotMasking == .applied
+                ? crumbLocalized("Masked screenshot preview")
+                : crumbLocalized("Screenshot preview")
             imageView.accessibilityTraits = [.image, .button]
             imageView.isAccessibilityElement = true
             imageView.widthAnchor.constraint(equalToConstant: 44).isActive = true
@@ -1145,7 +1147,10 @@ private final class ReporterViewController: UIViewController, UITextViewDelegate
 
     @objc private func previewScreenshot() {
         guard let screenshot = screenshotArtifact?.preview else { return }
-        present(ScreenshotPreviewViewController(image: screenshot), animated: true)
+        present(
+            ScreenshotPreviewViewController(image: screenshot, masked: screenshotMasking == .applied),
+            animated: true
+        )
     }
 
     private func gatherDiagnostics() {
@@ -1359,10 +1364,12 @@ private final class ReporterViewController: UIViewController, UITextViewDelegate
 @MainActor
 private final class ScreenshotPreviewViewController: UIViewController {
     private let image: UIImage
+    private let masked: Bool
     private let close = UIButton(type: .system)
 
-    init(image: UIImage) {
+    init(image: UIImage, masked: Bool) {
         self.image = image
+        self.masked = masked
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .overFullScreen
         modalTransitionStyle = .crossDissolve
@@ -1378,7 +1385,9 @@ private final class ScreenshotPreviewViewController: UIViewController {
         imageView.contentMode = .scaleAspectFit
         imageView.translatesAutoresizingMaskIntoConstraints = false
         imageView.isAccessibilityElement = true
-        imageView.accessibilityLabel = crumbLocalized("Masked screenshot preview")
+        imageView.accessibilityLabel = masked
+            ? crumbLocalized("Masked screenshot preview")
+            : crumbLocalized("Screenshot preview")
         imageView.accessibilityTraits = .image
         view.addSubview(imageView)
 

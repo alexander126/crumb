@@ -38,6 +38,8 @@ struct DemoCrumbConfiguration {
                     healthCheckURL: uploadEnabled ? ingestionURL?.appendingPathComponent("health") : nil,
                     renderingEnabled: true
                 ),
+                // The demo shows masking, which is opt-in.
+                privacy: CrumbPrivacyOptions(maskAllTextInputs: true),
                 upload: CrumbUploadOptions(ingestionURL: uploadEnabled ? ingestionURL : nil),
                 reporter: CrumbReporterOptions(
                     reviewBeforeSending: environment["CRUMB_DEMO_REVIEW_BEFORE_SENDING"] == "1"

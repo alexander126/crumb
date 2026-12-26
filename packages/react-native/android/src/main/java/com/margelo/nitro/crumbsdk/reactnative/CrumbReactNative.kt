@@ -211,7 +211,7 @@ private fun JSONObject.captureOptions(): CrumbCaptureOptions {
 private fun JSONObject.privacyOptions(): CrumbPrivacyOptions {
     val privacy = optJSONObject("privacy") ?: return CrumbPrivacyOptions()
     return CrumbPrivacyOptions(
-        maskAllTextInputs = privacy.optionalBoolean("maskAllTextInputs") ?: true,
+        maskAllTextInputs = privacy.optionalBoolean("maskAllTextInputs") ?: false,
         maskScreenshotsBeforeUpload = privacy.optionalBoolean("maskScreenshotsBeforeUpload") ?: true,
     )
 }

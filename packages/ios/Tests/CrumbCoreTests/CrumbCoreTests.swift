@@ -83,7 +83,8 @@ struct CrumbCoreTests {
         let diagnostics = CrumbDiagnosticsOptions()
         let upload = CrumbUploadOptions()
 
-        #expect(privacy.maskAllTextInputs)
+        // Screenshots are full unless the host asks for masking; host marks stay honored.
+        #expect(!privacy.maskAllTextInputs)
         #expect(privacy.maskScreenshotsBeforeUpload)
         #expect(capture.screenshot)
         #expect(capture.maximumScreenshotDimension == 2_048)
@@ -268,7 +269,7 @@ struct CrumbCoreTests {
             invocation: [.programmatic],
             capture: CrumbCaptureOptions(screenshot: false),
             diagnostics: CrumbDiagnosticsOptions(healthCheckURL: url, timeout: 1.25),
-            privacy: CrumbPrivacyOptions(maskAllTextInputs: false)
+            privacy: CrumbPrivacyOptions(maskAllTextInputs: true)
         )
 
         try Crumb.start(configuration)
@@ -277,7 +278,7 @@ struct CrumbCoreTests {
         #expect(!settings.capture.screenshot)
         #expect(settings.diagnostics.healthCheckURL == url)
         #expect(settings.diagnostics.timeout == 1.25)
-        #expect(!settings.privacy.maskAllTextInputs)
+        #expect(settings.privacy.maskAllTextInputs)
         #expect(settings.invocation == [.programmatic])
     }
 

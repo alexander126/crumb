@@ -63,8 +63,21 @@ export interface CrumbDiagnosticsOptions {
   renderingEnabled?: boolean;
 }
 
+/**
+ * Screenshot masking. A screenshot is attached in full unless the app asks
+ * for masking: by marking a native region, or by turning `maskAllTextInputs`
+ * on.
+ */
 export interface CrumbPrivacyOptions {
+  /**
+   * Masks every native text input. Defaults to `false`, so text inputs stay
+   * visible. Natively marked regions are masked either way.
+   */
   maskAllTextInputs?: boolean;
+  /**
+   * Master switch, `true` by default. `false` attaches the full screenshot
+   * with nothing masked: no text input and no natively marked region.
+   */
   maskScreenshotsBeforeUpload?: boolean;
 }
 

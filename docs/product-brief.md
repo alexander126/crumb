@@ -197,8 +197,9 @@ available for review or the investigator inbox.
 
 ## Privacy and trust requirements
 
-- All text inputs are masked in screenshots by default.
-- Hosts can add custom masking rules and disable screenshot capture entirely.
+- Screenshots are attached in full by default.
+- Hosts can mask marked regions, mask every text input, and disable screenshot
+  capture entirely.
 - The reporter can preview and remove the screenshot.
 - Network bodies, authorization headers, cookies, tokens, and arbitrary query
   values are excluded by default.

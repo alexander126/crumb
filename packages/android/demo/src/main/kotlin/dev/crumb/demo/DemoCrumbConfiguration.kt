@@ -4,6 +4,7 @@ import dev.crumb.core.CrumbConfiguration
 import dev.crumb.core.CrumbDiagnosticsOptions
 import dev.crumb.core.CrumbLogOptions
 import dev.crumb.core.CrumbLogProvider
+import dev.crumb.core.CrumbPrivacyOptions
 import dev.crumb.core.CrumbRelease
 import dev.crumb.core.CrumbUploadOptions
 
@@ -34,6 +35,8 @@ internal data class DemoCrumbConfiguration(
                         healthCheckUrl = resolvedUrl?.let { "$it/health" }.takeIf { uploadEnabled },
                         logs = CrumbLogOptions(provider = logProvider),
                     ),
+                    // The demo shows masking, which is opt-in.
+                    privacy = CrumbPrivacyOptions(maskAllTextInputs = true),
                     upload = CrumbUploadOptions(
                         ingestionUrl = resolvedUrl.takeIf { uploadEnabled },
                     ),

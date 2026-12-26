@@ -15,6 +15,7 @@
 "Context ready" = "Context ready";
 "Collecting a small, on-demand diagnostic snapshot." = "Collecting a small, on-demand diagnostic snapshot.";
 "Masked screenshot preview" = "Masked screenshot preview";
+"Screenshot preview" = "Screenshot preview";
 "Screenshot attached" = "Screenshot attached";
 "Screenshot attached. Text fields masked." = "Screenshot attached. Text fields masked.";
 "Screenshot attached. Text-field masking is off." = "Screenshot attached. Text-field masking is off.";

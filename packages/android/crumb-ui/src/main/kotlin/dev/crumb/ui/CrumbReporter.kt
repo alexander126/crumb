@@ -242,8 +242,8 @@ object CrumbReporter {
             session.screenshotMasking = when {
                 artifact != null -> artifact.maskingState
                 session.settings.evidence.contains(dev.crumb.core.CrumbEvidenceCategory.SCREENSHOT) &&
-                    (session.settings.privacy.maskAllTextInputs ||
-                        session.settings.privacy.maskScreenshotsBeforeUpload) -> {
+                    session.settings.privacy.maskScreenshotsBeforeUpload &&
+                    session.settings.privacy.maskAllTextInputs -> {
                     CrumbScreenshotMaskingState.FAILED
                 }
                 else -> CrumbScreenshotMaskingState.NOT_APPLICABLE
@@ -1040,7 +1040,12 @@ object CrumbReporter {
         }, "Crumb local report commit").start()
     }
 
-    private fun showScreenshotPreview(activity: Activity, bitmap: Bitmap) {
+    /** The label is a claim about the image, so it only says "masked" when masking ran. */
+    private fun screenshotPreviewLabel(activity: Activity, masked: Boolean): String = activity.getString(
+        if (masked) R.string.crumb_screenshot_preview else R.string.crumb_screenshot_preview_unmasked,
+    )
+
+    private fun showScreenshotPreview(activity: Activity, bitmap: Bitmap, masked: Boolean) {
         val previewDialog = Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen)
         val content = verticalLayout(activity).apply {
             setBackgroundColor(Color.BLACK)
@@ -1059,7 +1064,7 @@ object CrumbReporter {
         content.addView(ImageView(activity).apply {
             setImageBitmap(bitmap)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = activity.getString(R.string.crumb_screenshot_preview)
+            contentDescription = screenshotPreviewLabel(activity, masked)
         }, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             0,
@@ -1097,6 +1102,7 @@ object CrumbReporter {
             setPadding(dp(activity, 14), dp(activity, 12), dp(activity, 14), dp(activity, 12))
             background = CrumbDesign.rounded(activity, CrumbDesign.MUTED_SURFACE, strokeWidth = 0)
         }
+        val masked = session.screenshotMasking == CrumbScreenshotMaskingState.APPLIED
         val preview = ImageView(activity).apply {
             tag = "crumb.screenshot-preview"
             setImageBitmap(bitmap)
@@ -1108,10 +1114,10 @@ object CrumbReporter {
                 strokeWidth = 0,
             )
             clipToOutline = true
-            contentDescription = activity.getString(R.string.crumb_screenshot_preview)
+            contentDescription = screenshotPreviewLabel(activity, masked)
             isClickable = true
             isFocusable = true
-            setOnClickListener { showScreenshotPreview(activity, bitmap) }
+            setOnClickListener { showScreenshotPreview(activity, bitmap, masked) }
         }
         screenshotCard.addView(preview, LinearLayout.LayoutParams(dp(activity, 42), dp(activity, 56)))
         val screenshotCopy = verticalLayout(activity).apply {
@@ -1121,7 +1127,7 @@ object CrumbReporter {
             })
             addView(text(
                 activity,
-                if (session.screenshotMasking == CrumbScreenshotMaskingState.APPLIED) {
+                if (masked) {
                     activity.getString(R.string.crumb_screenshot_masked_preview)
                 } else {
                     activity.getString(R.string.crumb_tap_to_preview)
@@ -1131,7 +1137,7 @@ object CrumbReporter {
             ).withMargins(activity, top = 3))
             isClickable = true
             isFocusable = true
-            setOnClickListener { showScreenshotPreview(activity, bitmap) }
+            setOnClickListener { showScreenshotPreview(activity, bitmap, masked) }
         }
         screenshotCard.addView(
             screenshotCopy,

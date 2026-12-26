@@ -129,7 +129,19 @@ internal object CrumbScreenshotArtifactPipeline {
     )
 
     private fun capturePlan(root: View, privacy: CrumbPrivacyOptions): CapturePlan {
-        val maskViews = sensitiveViews(root, privacy.maskAllTextInputs)
+        // `maskScreenshotsBeforeUpload` is the master switch. A host that turns it off asked for
+        // the full screenshot, so neither automatic text-input regions nor host-marked regions
+        // are painted over.
+        val maskViews = if (privacy.maskScreenshotsBeforeUpload) {
+            sensitiveViews(root, privacy.maskAllTextInputs)
+        } else {
+            emptyList()
+        }
+        // The recorded state is a claim about this image. It says "masked" only when the host
+        // asked for something to be hidden here: every text input, or a view it marked on this
+        // screen. A full screenshot taken with the defaults is recorded as not masked.
+        val maskingConfigured = privacy.maskScreenshotsBeforeUpload &&
+            (privacy.maskAllTextInputs || maskViews.isNotEmpty())
         val regions = maskViews.mapNotNull { view ->
             if (
                 view.visibility != View.VISIBLE || view.alpha <= 0f ||
@@ -141,8 +153,7 @@ internal object CrumbScreenshotArtifactPipeline {
             MaskRegion(bounds.left, bounds.top, bounds.right, bounds.bottom)
         }
         return CapturePlan(
-            maskingConfigured = privacy.maskScreenshotsBeforeUpload ||
-                privacy.maskAllTextInputs || maskViews.isNotEmpty(),
+            maskingConfigured = maskingConfigured,
             maskRegions = regions,
         )
     }
