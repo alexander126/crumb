@@ -45,15 +45,15 @@ package enum CrumbScreenshotArtifactPipeline {
         guard window.bounds.width > 0, window.bounds.height > 0 else { return nil }
 
         // `maskScreenshotsBeforeUpload` is the master switch. A host that turns
-        // it off asked for the full screenshot, so neither automatic text-input
-        // regions nor host-marked regions are painted over.
+        // it off asked for the full screenshot, so secure-entry fields,
+        // automatic text-input regions and host-marked regions all stay visible.
         let maskViews = privacy.maskScreenshotsBeforeUpload
             ? sensitiveViews(in: window, includeTextInputs: privacy.maskAllTextInputs)
             : []
         // The recorded state is a claim about this image. It says "masked"
-        // only when the host asked for something to be hidden here: every text
-        // input, or a region it marked on this screen. A full screenshot taken
-        // with the defaults is recorded as not masked.
+        // only when something was to be hidden here: every text input, a
+        // secure-entry field, or a region the host marked on this screen. A
+        // full screenshot taken with the defaults is recorded as not masked.
         let maskingConfigured = privacy.maskScreenshotsBeforeUpload
             && (privacy.maskAllTextInputs || !maskViews.isEmpty)
 
@@ -106,6 +106,7 @@ package enum CrumbScreenshotArtifactPipeline {
     ) -> [UIView] {
         var matches: [UIView] = []
         if view.crumbMaskInScreenshots
+            || isSecureEntry(view)
             || (includeTextInputs && (view is UITextField || view is UITextView)) {
             matches.append(view)
         }
@@ -113,6 +114,15 @@ package enum CrumbScreenshotArtifactPipeline {
             matches.append(contentsOf: sensitiveViews(in: child, includeTextInputs: includeTextInputs))
         }
         return matches
+    }
+
+    /// A field in secure-entry mode holds a password or a similar secret, so
+    /// it is masked without the host asking. The system already draws dots for
+    /// it, but those still show the length and, briefly, the last character
+    /// typed. A field the host switched to plain text ("show password") is no
+    /// longer in secure-entry mode and is not matched here.
+    private static func isSecureEntry(_ view: UIView) -> Bool {
+        (view as? UITextInputTraits)?.isSecureTextEntry == true
     }
 
     private static func isVisible(_ view: UIView) -> Bool {

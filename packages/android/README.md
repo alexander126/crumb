@@ -90,10 +90,14 @@ inspect individual composables or DOM elements in `0.0.1-rc.3`. See the
 [screenshot artifact contract](../../docs/contracts/screenshot-artifacts.md)
 for the complete boundary.
 
+An `EditText` with a password input type (`textPassword`, `textWebPassword` or
+`numberPassword`) or a password transformation is masked without a mark. A
+Compose password field is not a View, so mark its `ComposeView`.
+
 `CrumbPrivacyOptions(maskAllTextInputs = true)` also masks every `EditText`; it
 is off by default.
 `CrumbPrivacyOptions(maskScreenshotsBeforeUpload = false)` attaches the full
-screenshot with nothing masked, marked Views included.
+screenshot with nothing masked, marked Views and password fields included.
 
 Android applications can provide recent logs without granting system-log
 access:

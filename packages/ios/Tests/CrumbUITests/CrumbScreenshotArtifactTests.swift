@@ -129,6 +129,63 @@ struct CrumbScreenshotArtifactTests {
         #expect(!isMasked(inputPoint, in: unmasked))
     }
 
+    @MainActor
+    @Test
+    func secureEntryFieldsAreMaskedUnlessScreenshotMaskingIsOff() throws {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 240, height: 480))
+        let host = UIViewController()
+        host.view.backgroundColor = .red
+        let secure = UITextField(frame: CGRect(x: 40, y: 120, width: 160, height: 80))
+        secure.isSecureTextEntry = true
+        host.view.addSubview(secure)
+        let plain = UITextField(frame: CGRect(x: 40, y: 280, width: 160, height: 80))
+        host.view.addSubview(plain)
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        host.view.layoutIfNeeded()
+        defer { window.isHidden = true }
+
+        let options = CrumbCaptureOptions(
+            maximumScreenshotDimension: 480,
+            maximumScreenshotBytes: 262_144
+        )
+        let securePoint = CGPoint(x: 120, y: 160)
+        let plainPoint = CGPoint(x: 120, y: 320)
+
+        func capture(_ privacy: CrumbPrivacyOptions) throws -> CrumbScreenshotArtifact {
+            try #require(CrumbScreenshotArtifactPipeline.capture(
+                window: window,
+                capture: options,
+                privacy: privacy
+            ))
+        }
+        func isMasked(_ point: CGPoint, in artifact: CrumbScreenshotArtifact) -> Bool {
+            isBlack(sampleColor(in: artifact.preview, at: scaled(point, in: artifact.preview)))
+        }
+
+        // The defaults mask the secure-entry field and nothing else.
+        let masked = try capture(CrumbPrivacyOptions())
+        #expect(masked.manifest.redactionState == "masked")
+        #expect(masked.maskingState == .applied)
+        #expect(masked.maskedViewCount == 1)
+        #expect(isMasked(securePoint, in: masked))
+        #expect(!isMasked(plainPoint, in: masked))
+
+        // Turning screenshot masking off is the only way to show it.
+        let unmasked = try capture(CrumbPrivacyOptions(maskScreenshotsBeforeUpload: false))
+        #expect(unmasked.manifest.redactionState == "not_applicable")
+        #expect(unmasked.maskingState == .notApplicable)
+        #expect(unmasked.maskedViewCount == 0)
+        #expect(!isMasked(securePoint, in: unmasked))
+
+        // A field the host switched to plain text is no longer in secure-entry mode.
+        secure.isSecureTextEntry = false
+        let shown = try capture(CrumbPrivacyOptions())
+        #expect(shown.manifest.redactionState == "not_applicable")
+        #expect(shown.maskedViewCount == 0)
+        #expect(!isMasked(securePoint, in: shown))
+    }
+
     /// Maps a point in the 240-point-wide test window onto the encoded preview.
     private func scaled(_ point: CGPoint, in image: UIImage) -> CGPoint {
         let scale = image.size.width / 240

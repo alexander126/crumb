@@ -66,17 +66,19 @@ export interface CrumbDiagnosticsOptions {
 /**
  * Screenshot masking. A screenshot is attached in full unless the app asks
  * for masking: by marking a native region, or by turning `maskAllTextInputs`
- * on.
+ * on. A `<TextInput secureTextEntry />` is masked without asking.
  */
 export interface CrumbPrivacyOptions {
   /**
    * Masks every native text input. Defaults to `false`, so text inputs stay
-   * visible. Natively marked regions are masked either way.
+   * visible. Natively marked regions and secure-entry inputs are masked
+   * either way.
    */
   maskAllTextInputs?: boolean;
   /**
    * Master switch, `true` by default. `false` attaches the full screenshot
-   * with nothing masked: no text input and no natively marked region.
+   * with nothing masked: no text input, no secure-entry input and no
+   * natively marked region.
    */
   maskScreenshotsBeforeUpload?: boolean;
 }

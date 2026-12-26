@@ -119,17 +119,19 @@ data class CrumbLogDiagnostic(
 
 /**
  * Screenshot masking. A screenshot is attached in full unless the host asks for masking: by
- * marking a view with `maskInCrumbScreenshots()`, or by turning [maskAllTextInputs] on.
+ * marking a view with `maskInCrumbScreenshots()`, or by turning [maskAllTextInputs] on. A
+ * password field (an `EditText` with a password input type or transformation) is masked without
+ * the host asking.
  */
 data class CrumbPrivacyOptions(
     /**
      * Paints every `EditText` region opaque. Off by default, so text inputs stay visible. Views
-     * marked with `maskInCrumbScreenshots()` are masked either way.
+     * marked with `maskInCrumbScreenshots()` and password fields are masked either way.
      */
     val maskAllTextInputs: Boolean = false,
     /**
      * Master switch, on by default. `false` attaches the full screenshot with nothing masked: no
-     * text input and no host-marked view, whatever [maskAllTextInputs] says.
+     * text input, no password field and no host-marked view, whatever [maskAllTextInputs] says.
      */
     val maskScreenshotsBeforeUpload: Boolean = true,
 )

@@ -13,8 +13,9 @@ the rules may not change accidentally.
    performance evidence policy, and never records screens or navigation.
 3. Sanitization happens on-device before upload and again on the server.
 4. Screenshots are attached in full by default. A region the host application
-   marks is always masked unless the host turns masking off entirely, and
-   text-input masking is opt-in. Only the host application's local
+   marks and a native password field are always masked unless the host turns
+   masking off entirely, and text-input masking is opt-in. Only the host
+   application's local
    configuration changes masking, and a report never records a screenshot as
    masked when nothing was asked to be hidden.
 5. Network bodies, authorization headers, cookies, tokens, and arbitrary query

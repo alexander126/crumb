@@ -7,16 +7,33 @@ Crumb reports are explicitly initiated by a person. The separate React Native Ja
 
 ## Screenshots are full by default
 
-A report carries the screen as the person saw it. Crumb hides nothing in a screenshot unless your app asks it to, because a masked field is often the very thing the report is about: a search term, a form value, a half-typed message.
+A report carries the screen as the person saw it. Apart from [password fields](#password-fields-are-masked), Crumb hides nothing in a screenshot unless your app asks it to, because a masked field is often the very thing the report is about: a search term, a form value, a half-typed message.
 
 That makes the content of a screenshot your decision. Before you distribute an enabled build, decide which screens hold something a teammate should not see, and mask those. The person reporting can always remove the screenshot before sending.
 
-| Option                        | Default | What it does                                                                                          |
-| ----------------------------- | ------- | ----------------------------------------------------------------------------------------------------- |
-| `maskAllTextInputs`           | `false` | Set to `true` to mask every text input: `UITextField` and `UITextView` on iOS, `EditText` on Android. |
-| `maskScreenshotsBeforeUpload` | `true`  | Set to `false` to attach the full screenshot with nothing masked, including regions you marked.       |
+| Option                        | Default | What it does                                                                                                        |
+| ----------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
+| `maskAllTextInputs`           | `false` | Set to `true` to mask every text input: `UITextField` and `UITextView` on iOS, `EditText` on Android.               |
+| `maskScreenshotsBeforeUpload` | `true`  | Set to `false` to attach the full screenshot with nothing masked, including password fields and regions you marked. |
 
 A workspace policy or a server response cannot change either option. Only your app's own configuration does.
+
+## Password fields are masked
+
+A password field is painted over without any setup:
+
+- **iOS:** a `UITextField` or `UITextView` with `isSecureTextEntry` on. A SwiftUI `SecureField` is covered while SwiftUI draws it with a UIKit text field, as it did on iOS 18 when we checked. SwiftUI does not promise that, so add `.crumbMaskInScreenshots()` to a field that must never appear.
+- **Android:** an `EditText` with a password input type (`textPassword`, `textWebPassword` or `numberPassword`) or a password transformation.
+- **React Native:** a `<TextInput secureTextEntry />`.
+
+The system already draws dots in these fields, but dots still show how long the password is and, for a moment, the last character typed.
+
+Crumb finds password fields among native views only, so mark these yourself, as described below:
+
+- A password field drawn by Jetpack Compose, or one inside a WebView.
+- A field with a "show password" control. On iOS and in React Native the field stops being secure entry while its text is shown, so it is not masked at that moment. Mark its container to keep it hidden either way.
+
+The only way to leave a password field visible is to [turn masking off entirely](#turn-masking-off-entirely).
 
 ## Mask sensitive regions
 
@@ -113,7 +130,7 @@ Always inspect a synthetic report after changing sensitive screens.
 
 ## Turn masking off entirely
 
-`maskScreenshotsBeforeUpload: false` is the master switch. It attaches the full screenshot even where your code marked a region, which is useful for a build where the marks get in the way:
+`maskScreenshotsBeforeUpload: false` is the master switch. It attaches the full screenshot even where your code marked a region or the screen holds a password field, which is useful for a build where the marks get in the way:
 
 ```ts
 const options = {
@@ -125,7 +142,7 @@ The Swift and Kotlin initializers take the same option: `CrumbPrivacyOptions(mas
 
 ## What a report records
 
-Each report records whether its screenshot was masked. It is recorded as masked only when your app asked for something to be hidden on that screen: every text input, or a region you marked. A full screenshot is recorded as not masked.
+Each report records whether its screenshot was masked. It is recorded as masked only when something was to be hidden on that screen: every text input, a password field, or a region you marked. A full screenshot is recorded as not masked.
 
 A screenshot goes wherever the report goes. Teammates see it in the dashboard, a [coding agent](/docs/coding-agents) you connect can read it, and an issue created in a connected Linear workspace attaches it. Each of those shows the screenshot as your app sent it, so mask what should not travel that far.
 
