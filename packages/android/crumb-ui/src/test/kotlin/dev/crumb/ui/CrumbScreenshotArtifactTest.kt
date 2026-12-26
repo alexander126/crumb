@@ -45,10 +45,8 @@ class CrumbScreenshotArtifactTest {
                 maximumScreenshotDimension = 320,
                 maximumScreenshotBytes = 262_144,
             ),
-            privacy = CrumbPrivacyOptions(
-                maskAllTextInputs = false,
-                maskScreenshotsBeforeUpload = false,
-            ),
+            // Automatic text-input masking is off; an explicit host mark still fails closed.
+            privacy = CrumbPrivacyOptions(maskAllTextInputs = false),
         )
 
         assertNotNull(artifact)

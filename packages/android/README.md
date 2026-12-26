@@ -77,8 +77,9 @@ Sending the report atomically saves it before Crumb confirms it is safe to
 close. Set `reporter = CrumbReporterOptions(reviewBeforeSending = true)` to add
 a review step that lists the attached evidence first.
 
-Screenshot previews use the final bounded, masked PNG and may be removed before
-sending. `EditText` is masked automatically. Mark other sensitive Views with:
+Screenshot previews use the final bounded PNG and may be removed before
+sending. Screenshots are attached in full unless the application asks for
+masking. Mark sensitive Views with:
 
 ```kotlin
 accountNumberView.maskInCrumbScreenshots()
@@ -88,6 +89,11 @@ The same interface can mask a whole `ComposeView` or `WebView`; Crumb does not
 inspect individual composables or DOM elements in `0.0.1-rc.3`. See the
 [screenshot artifact contract](../../docs/contracts/screenshot-artifacts.md)
 for the complete boundary.
+
+`CrumbPrivacyOptions(maskAllTextInputs = true)` also masks every `EditText`; it
+is off by default.
+`CrumbPrivacyOptions(maskScreenshotsBeforeUpload = false)` attaches the full
+screenshot with nothing masked, marked Views included.
 
 Android applications can provide recent logs without granting system-log
 access:

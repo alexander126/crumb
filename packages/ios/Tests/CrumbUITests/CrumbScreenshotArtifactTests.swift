@@ -27,10 +27,8 @@ struct CrumbScreenshotArtifactTests {
                 maximumScreenshotDimension: 320,
                 maximumScreenshotBytes: 262_144
             ),
-            privacy: CrumbPrivacyOptions(
-                maskAllTextInputs: false,
-                maskScreenshotsBeforeUpload: false
-            )
+            // Automatic text-input masking is off; an explicit host mark still fails closed.
+            privacy: CrumbPrivacyOptions(maskAllTextInputs: false)
         ))
 
         let cgImage = try #require(artifact.preview.cgImage)
@@ -54,6 +52,91 @@ struct CrumbScreenshotArtifactTests {
         #expect(sample.green < 0.03)
         #expect(sample.blue < 0.03)
         #expect(sample.alpha > 0.99)
+    }
+
+    @MainActor
+    @Test
+    func screenshotsAreFullUnlessTheHostAsksForMasking() throws {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 240, height: 480))
+        let host = UIViewController()
+        host.view.backgroundColor = .red
+        let marked = UIView(frame: CGRect(x: 40, y: 120, width: 160, height: 80))
+        marked.backgroundColor = .green
+        marked.crumbMaskInScreenshots = true
+        host.view.addSubview(marked)
+        let input = UITextField(frame: CGRect(x: 40, y: 280, width: 160, height: 80))
+        host.view.addSubview(input)
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        host.view.layoutIfNeeded()
+        defer { window.isHidden = true }
+
+        let options = CrumbCaptureOptions(
+            maximumScreenshotDimension: 480,
+            maximumScreenshotBytes: 262_144
+        )
+        let markedPoint = CGPoint(x: 120, y: 160)
+        let inputPoint = CGPoint(x: 120, y: 320)
+
+        func capture(_ privacy: CrumbPrivacyOptions) throws -> CrumbScreenshotArtifact {
+            try #require(CrumbScreenshotArtifactPipeline.capture(
+                window: window,
+                capture: options,
+                privacy: privacy
+            ))
+        }
+        func markedIsGreen(_ artifact: CrumbScreenshotArtifact) -> Bool {
+            let sample = sampleColor(in: artifact.preview, at: scaled(markedPoint, in: artifact.preview))
+            return sample.green > 0.8 && sample.red < 0.2
+        }
+        func isMasked(_ point: CGPoint, in artifact: CrumbScreenshotArtifact) -> Bool {
+            isBlack(sampleColor(in: artifact.preview, at: scaled(point, in: artifact.preview)))
+        }
+
+        // The defaults attach the full screenshot and do not claim it was masked.
+        marked.crumbMaskInScreenshots = false
+        let full = try capture(CrumbPrivacyOptions())
+        #expect(full.manifest.redactionState == "not_applicable")
+        #expect(full.maskingState == .notApplicable)
+        #expect(full.maskedViewCount == 0)
+        #expect(markedIsGreen(full))
+        #expect(!isMasked(inputPoint, in: full))
+
+        // A region the host marked is masked with the defaults; text inputs stay visible.
+        marked.crumbMaskInScreenshots = true
+        let markedOnly = try capture(CrumbPrivacyOptions())
+        #expect(markedOnly.manifest.redactionState == "masked")
+        #expect(markedOnly.maskingState == .applied)
+        #expect(markedOnly.maskedViewCount == 1)
+        #expect(isMasked(markedPoint, in: markedOnly))
+        #expect(!isMasked(inputPoint, in: markedOnly))
+
+        // Text-input masking is opt-in.
+        let everything = try capture(CrumbPrivacyOptions(maskAllTextInputs: true))
+        #expect(everything.maskingState == .applied)
+        #expect(everything.maskedViewCount == 2)
+        #expect(isMasked(markedPoint, in: everything))
+        #expect(isMasked(inputPoint, in: everything))
+
+        // The master switch wins over text-input masking and over host marks.
+        let unmasked = try capture(
+            CrumbPrivacyOptions(maskAllTextInputs: true, maskScreenshotsBeforeUpload: false)
+        )
+        #expect(unmasked.manifest.redactionState == "not_applicable")
+        #expect(unmasked.maskingState == .notApplicable)
+        #expect(unmasked.maskedViewCount == 0)
+        #expect(markedIsGreen(unmasked))
+        #expect(!isMasked(inputPoint, in: unmasked))
+    }
+
+    /// Maps a point in the 240-point-wide test window onto the encoded preview.
+    private func scaled(_ point: CGPoint, in image: UIImage) -> CGPoint {
+        let scale = image.size.width / 240
+        return CGPoint(x: point.x * scale, y: point.y * scale)
+    }
+
+    private func isBlack(_ color: ColorComponents) -> Bool {
+        color.red < 0.03 && color.green < 0.03 && color.blue < 0.03
     }
 
     @MainActor

@@ -12,7 +12,11 @@ the rules may not change accidentally.
    aggregates in memory; it is off by default, clears on background, obeys the
    performance evidence policy, and never records screens or navigation.
 3. Sanitization happens on-device before upload and again on the server.
-4. Text inputs are masked by default.
+4. Screenshots are attached in full by default. A region the host application
+   marks is always masked unless the host turns masking off entirely, and
+   text-input masking is opt-in. Only the host application's local
+   configuration changes masking, and a report never records a screenshot as
+   masked when nothing was asked to be hidden.
 5. Network bodies, authorization headers, cookies, tokens, and arbitrary query
    values are excluded by default.
 6. Recent application logs are bounded and sanitized on-device. Native Crumb

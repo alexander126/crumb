@@ -115,12 +115,21 @@ public struct CrumbDiagnosticsOptions: Equatable, Sendable {
     }
 }
 
+/// Screenshot masking. A screenshot is attached in full unless the host asks
+/// for masking: by marking a region with `crumbMaskInScreenshots`, or by
+/// turning `maskAllTextInputs` on.
 public struct CrumbPrivacyOptions: Equatable, Sendable {
+    /// Paints every `UITextField` and `UITextView` region opaque. Off by
+    /// default, so text inputs stay visible. Regions marked with
+    /// `crumbMaskInScreenshots` are masked either way.
     public let maskAllTextInputs: Bool
+    /// Master switch, on by default. `false` attaches the full screenshot with
+    /// nothing masked: no text input and no host-marked region, whatever
+    /// `maskAllTextInputs` says.
     public let maskScreenshotsBeforeUpload: Bool
 
     public init(
-        maskAllTextInputs: Bool = true,
+        maskAllTextInputs: Bool = false,
         maskScreenshotsBeforeUpload: Bool = true
     ) {
         self.maskAllTextInputs = maskAllTextInputs

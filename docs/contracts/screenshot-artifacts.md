@@ -7,17 +7,40 @@ background.
 ## Artifact pipeline
 
 1. Capture the host window before any Crumb interface is presented.
-2. Find automatic text-input regions and host-marked custom regions.
-3. Paint every region with fully opaque pixels in the render buffer.
+2. Find host-marked custom regions and, when `maskAllTextInputs` is on,
+   text-input regions.
+3. Paint every region found with fully opaque pixels in the render buffer.
 4. Downscale to the configured maximum pixel dimension.
 5. PNG-encode within the configured byte limit.
 6. Compute SHA-256 from those exact encoded bytes and create the T01 artifact
    manifest.
 
-The unmasked render buffer is never encoded, previewed, stored, hashed, or
-handed to transport. If a masked PNG cannot be produced within the limits,
-Crumb drops the screenshot and records capture/masking as unavailable/failed.
-It must never fall back to an unmasked artifact.
+When a region is found, the render buffer from before step 3 is never encoded,
+previewed, stored, hashed, or handed to transport. If a masked PNG cannot be
+produced within the limits, Crumb drops the screenshot and records
+capture/masking as unavailable/failed. It must never fall back to an unmasked
+artifact.
+
+## Masking options
+
+A screenshot is attached in full unless the host asks for masking. The host
+asks by marking a region, or by turning text-input masking on.
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `privacy.maskAllTextInputs` | `false` | `true` masks every text-input region. Host-marked regions are masked either way. |
+| `privacy.maskScreenshotsBeforeUpload` | `true` | Master switch. `false` skips steps 2 and 3 and encodes the full screenshot: no text-input and no host-marked region is masked, whatever `maskAllTextInputs` says. |
+
+The recorded state is a claim about the encoded image. The artifact's
+`redaction_state` is `masked` and the envelope's `privacy.screenshot_masking`
+is `applied` only when the master switch is on and the host asked for masking
+on that capture: `maskAllTextInputs` is on, or the window holds at least one
+host-marked region. With `maskAllTextInputs` on they are `masked` and `applied`
+even when the screen had no text input. In every other case, including the
+defaults on a screen with no marked region, both are `not_applicable`. A
+capture that fails is recorded as a masking failure only when
+`maskAllTextInputs` is on; otherwise it is recorded as unavailable. No
+workspace policy and no server response can change either option.
 
 The safe defaults are a 2,048-pixel longest edge and 5 MiB encoded size.
 Hosts may configure 320–4,096 pixels and 64 KiB–25 MiB. The reporter previews
@@ -35,8 +58,8 @@ Set the public property on any host view whose visible bounds must be opaque:
 paymentCardView.crumbMaskInScreenshots = true
 ```
 
-`UITextField` and `UITextView` are masked automatically by default. A marked
-container masks its whole rectangular bounds.
+`UITextField` and `UITextView` are masked when `maskAllTextInputs` is on. A
+marked container masks its whole rectangular bounds.
 
 ### SwiftUI
 
@@ -61,7 +84,7 @@ accountNumberView.maskInCrumbScreenshots()
 ```
 
 Java hosts use `CrumbScreenshotMasking.setMasked(view, true)`. `EditText` is
-masked automatically by default. A marked container masks its whole
+masked when `maskAllTextInputs` is on. A marked container masks its whole
 rectangular visible bounds.
 
 ### Compose
@@ -79,5 +102,7 @@ Crumb does not inspect DOM content or run JavaScript. Mark the entire
 DOM masking is outside the `0.0.1` boundary; if masking the full web surface is
 too broad, disable screenshot capture for that integration.
 
-Custom host marks are honored even when automatic text-input masking is
-disabled. This makes an explicitly configured sensitive region fail closed.
+Custom host marks are honored with the default options, where automatic
+text-input masking (`maskAllTextInputs`) is off. This makes an explicitly
+configured sensitive region fail closed. Only the master switch,
+`maskScreenshotsBeforeUpload: false`, leaves a marked region visible.

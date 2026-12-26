@@ -44,7 +44,8 @@ move independently.
   an Expo development-build example, bounded JavaScript log capture, and an
   opt-in JavaScript-only crash handoff that is disabled by default.
 - Both native demos stay idle until a button or foreground shake opens the
-  reporter. They then mask text inputs in a screenshot and collect a one-time
+  reporter. They then mask text inputs in a screenshot (the demos opt in to
+  text-input masking) and collect a one-time
   CPU, memory, thread, thermal, network, and bounded recent-log snapshot for a
   local draft.
 - Each host installs the native reporter once after configuration. Crumb owns

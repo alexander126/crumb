@@ -44,13 +44,18 @@ package enum CrumbScreenshotArtifactPipeline {
     ) -> CrumbScreenshotArtifact? {
         guard window.bounds.width > 0, window.bounds.height > 0 else { return nil }
 
-        let maskViews = sensitiveViews(
-            in: window,
-            includeTextInputs: privacy.maskAllTextInputs
-        )
+        // `maskScreenshotsBeforeUpload` is the master switch. A host that turns
+        // it off asked for the full screenshot, so neither automatic text-input
+        // regions nor host-marked regions are painted over.
+        let maskViews = privacy.maskScreenshotsBeforeUpload
+            ? sensitiveViews(in: window, includeTextInputs: privacy.maskAllTextInputs)
+            : []
+        // The recorded state is a claim about this image. It says "masked"
+        // only when the host asked for something to be hidden here: every text
+        // input, or a region it marked on this screen. A full screenshot taken
+        // with the defaults is recorded as not masked.
         let maskingConfigured = privacy.maskScreenshotsBeforeUpload
-            || privacy.maskAllTextInputs
-            || !maskViews.isEmpty
+            && (privacy.maskAllTextInputs || !maskViews.isEmpty)
 
         let format = UIGraphicsImageRendererFormat()
         format.scale = window.screen.scale

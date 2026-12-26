@@ -3,7 +3,7 @@ title: "Connect your coding agent"
 description: "Let a coding agent read a project's reports over MCP, with read-only access."
 ---
 
-A coding agent can read your project's reports directly instead of working from a pasted summary. It sees what the person wrote, the screen, device and release, the sanitized diagnostics and the masked screenshot, and can go from a report to the code that needs changing.
+A coding agent can read your project's reports directly instead of working from a pasted summary. It sees what the person wrote, the screen, device and release, the sanitized diagnostics and, when it was masked on the device, the screenshot, and can go from a report to the code that needs changing.
 
 Agent access is a **preview** of the Crumb dashboard, separate from the SDK version in your app. If the Integrations page has no **Coding agents (MCP)** card, your Crumb service does not include it yet.
 
@@ -96,5 +96,5 @@ In **Coding agents (MCP)**, choose **Revoke** next to the token. Agents using it
 
 - **The agent reports an authorization error.** The token was revoked, was copied incompletely, or its creator left the workspace. Create a new one.
 - **No tools appear.** Check that the address ends in `/mcp` and that the agent is using its HTTP transport. Crumb does not offer a local command or an event-stream transport.
-- **A report has no screenshot.** The report was sent without one, or the screenshot was not masked on the device. Open the report in the dashboard instead.
+- **A report has no screenshot.** The report was sent without one, or the screenshot was not masked on the device. Screenshots are full unless the app [masks a region or every text input](/docs/guides/privacy#mask-sensitive-regions). Open the report in the dashboard instead.
 - **A report is missing.** It belongs to another project, or it was archived. Ask the agent to list archived reports.

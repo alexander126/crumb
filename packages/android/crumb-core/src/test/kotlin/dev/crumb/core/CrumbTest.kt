@@ -45,7 +45,8 @@ class CrumbTest {
 
     @Test
     fun defaultsArePrivateAndOnDemand() {
-        assertTrue(CrumbPrivacyOptions().maskAllTextInputs)
+        // Screenshots are full unless the host asks for masking; host marks stay honored.
+        assertFalse(CrumbPrivacyOptions().maskAllTextInputs)
         assertTrue(CrumbPrivacyOptions().maskScreenshotsBeforeUpload)
         assertTrue(CrumbCaptureOptions().screenshot)
         assertEquals(2_048, CrumbCaptureOptions().maximumScreenshotDimension)
@@ -180,7 +181,7 @@ class CrumbTest {
                     healthCheckUrl = "https://health.crumb.dev/ping",
                     timeoutMillis = 1_250,
                 ),
-                privacy = CrumbPrivacyOptions(maskAllTextInputs = false),
+                privacy = CrumbPrivacyOptions(maskAllTextInputs = true),
             ),
         )
 
@@ -189,7 +190,7 @@ class CrumbTest {
         assertFalse(settings.capture.screenshot)
         assertEquals("https://health.crumb.dev/ping", settings.diagnostics.healthCheckUrl)
         assertEquals(1_250, settings.diagnostics.timeoutMillis)
-        assertFalse(settings.privacy.maskAllTextInputs)
+        assertTrue(settings.privacy.maskAllTextInputs)
         assertEquals(setOf(CrumbInvocation.PROGRAMMATIC), settings.invocation)
     }
 
