@@ -3,7 +3,7 @@ title: "Connect your coding agent"
 description: "Let a coding agent read a project's reports over MCP, with read-only access."
 ---
 
-A coding agent can read your project's reports directly instead of working from a pasted summary. It sees what the person wrote, the screen, device and release, the sanitized diagnostics and, when it was masked on the device, the screenshot, and can go from a report to the code that needs changing.
+A coding agent can read your project's reports directly instead of working from a pasted summary. It sees what the person wrote, the screen, device and release, the sanitized diagnostics and the screenshot, and can go from a report to the code that needs changing.
 
 Agent access is a **preview** of the Crumb dashboard, separate from the SDK version in your app. If the Integrations page has no **Coding agents (MCP)** card, your Crumb service does not include it yet.
 
@@ -69,7 +69,7 @@ Read Crumb report rpt_… with its diagnostics and screenshot, then find the cod
 | `list_reports`           | Reports, newest first, up to 50 per page. Filter by category, platform or app release, or list archived reports instead. |
 | `get_report`             | One report: the description, category, release, device and OS, status, and which evidence is attached.                   |
 | `get_report_diagnostics` | Sanitized evidence for one report: screen, recent app logs, thread stacks, memory and CPU, network state and rendering.  |
-| `get_screenshot`         | The screenshot as an image, only when it was masked on the device.                                                       |
+| `get_screenshot`         | The screenshot as an image, with a note saying whether the app masked it.                                                |
 
 Evidence that the device could not measure is reported as unavailable, not as zero. A report has the evidence your SDK configuration collected; see [logs and diagnostics](/docs/guides/diagnostics).
 
@@ -78,7 +78,8 @@ Evidence that the device could not measure is reported as unavailable, not as ze
 - **Read-only.** There is no tool that changes, closes, archives or deletes a report.
 - **One project.** A token reads the project it was created in and nothing else in the workspace.
 - **Tied to its creator.** A token has the access of the person who created it, and stops working if that person leaves the workspace.
-- **Contact details stay in Crumb.** Reporter contact details are never returned. A screenshot that was not masked on the device, or that is larger than 4 MiB, is not returned either.
+- **Contact details stay in Crumb.** Reporter contact details are never returned.
+- **Screenshots are returned as the app sent them.** An agent sees the same screenshot you see in the dashboard, including anything on screen that the app did not [mask](/docs/guides/privacy#mask-sensitive-regions). A screenshot larger than 4 MiB is not returned.
 - **Recorded.** Creating a token, revoking one and every agent read appear in the audit log.
 - **Limited.** A token can make 120 requests a minute. Beyond that the agent is asked to slow down.
 
@@ -96,5 +97,5 @@ In **Coding agents (MCP)**, choose **Revoke** next to the token. Agents using it
 
 - **The agent reports an authorization error.** The token was revoked, was copied incompletely, or its creator left the workspace. Create a new one.
 - **No tools appear.** Check that the address ends in `/mcp` and that the agent is using its HTTP transport. Crumb does not offer a local command or an event-stream transport.
-- **A report has no screenshot.** The report was sent without one, or the screenshot was not masked on the device. Screenshots are full unless the app [masks a region or every text input](/docs/guides/privacy#mask-sensitive-regions). Open the report in the dashboard instead.
+- **A report has no screenshot.** The report was sent without one, or the screenshot is larger than 4 MiB. Open the report in the dashboard instead.
 - **A report is missing.** It belongs to another project, or it was archived. Ask the agent to list archived reports.
