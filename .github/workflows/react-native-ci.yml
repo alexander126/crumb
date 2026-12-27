@@ -5,10 +5,14 @@ on:
     paths:
       - "packages/react-native/**"
       - "packages/ios/**"
+      # The Android example compiles these sources through includeBuild.
+      - "packages/android/**"
+      - "!packages/android/**/src/test/**"
       - "CrumbSDK*.podspec"
       - "Package.swift"
       - "scripts/ios-required-reasons.mjs"
       - "scripts/fetch-crash-reporter.mjs"
+      - "scripts/ci-changed-platforms.mjs"
       - "VERSION"
       - ".github/workflows/react-native-ci.yml"
       - ".github/workflows/react-native-npm-publish.yml"
@@ -17,10 +21,14 @@ on:
     paths:
       - "packages/react-native/**"
       - "packages/ios/**"
+      # The Android example compiles these sources through includeBuild.
+      - "packages/android/**"
+      - "!packages/android/**/src/test/**"
       - "CrumbSDK*.podspec"
       - "Package.swift"
       - "scripts/ios-required-reasons.mjs"
       - "scripts/fetch-crash-reporter.mjs"
+      - "scripts/ci-changed-platforms.mjs"
       - "VERSION"
       - ".github/workflows/react-native-ci.yml"
       - ".github/workflows/react-native-npm-publish.yml"
@@ -33,6 +41,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      android: ${{ steps.platforms.outputs.android }}
+      ios: ${{ steps.platforms.outputs.ios }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - id: platforms
+        env:
+          # A pull request is checked out as a merge commit on top of its base.
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        run: node scripts/ci-changed-platforms.mjs "${BASE}"
+
   package:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -55,6 +79,9 @@ jobs:
       - run: yarn pack:check
 
   android-example:
+    needs: changes
+    # Anything but an explicit "false", including a failed changes job, runs this.
+    if: ${{ !cancelled() && needs.changes.outputs.android != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     defaults:
@@ -83,6 +110,9 @@ jobs:
         run: yarn test:android-release --no-daemon
 
   ios-example:
+    needs: changes
+    # Anything but an explicit "false", including a failed changes job, runs this.
+    if: ${{ !cancelled() && needs.changes.outputs.ios != 'false' }}
     runs-on: macos-26
     timeout-minutes: 45
     defaults:
