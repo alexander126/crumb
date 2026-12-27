@@ -102,12 +102,18 @@ jobs:
         run: node ../../scripts/fetch-crash-reporter.mjs
       - run: yarn pack:check
 
+  # The debug and minified release builds share no compiled output, so they run
+  # side by side.
   android-example:
     needs: [tested-tree, changes]
     # Anything but an explicit "false", including a failed changes job, runs this.
     if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' && needs.changes.outputs.android != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [debug, release]
     defaults:
       run:
         working-directory: packages/react-native
@@ -129,11 +135,16 @@ jobs:
       - run: yarn install --immutable
       - run: yarn nitrogen
       - run: yarn example expo prebuild --platform android --clean
-      - run: yarn example build:android
+      - name: Build the debug example
+        if: matrix.variant == 'debug'
+        run: yarn example build:android
       - name: Verify minified Android Nitro retention
+        if: matrix.variant == 'release'
         run: yarn test:android-release --no-daemon
 
-  ios-example:
+  # Packs the npm package and builds it in clean CocoaPods, Expo and bare consumers.
+  # They stay on the adapter's iOS 15.1 floor and do not include Expo Router.
+  ios-packed:
     needs: [tested-tree, changes]
     # Anything but an explicit "false", including a failed changes job, runs this.
     if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' && needs.changes.outputs.ios != 'false' }}
@@ -159,14 +170,38 @@ jobs:
         run: node ../../scripts/fetch-crash-reporter.mjs
       - run: yarn pack:check:ios
       - run: yarn pack:check:expo
-      # The packed consumers above stay on the adapter's iOS 15.1 floor and do
-      # not include Expo Router, so the source-linked demo needs its own build.
+
+  # The source-linked demo needs its own build and nothing from the packed consumers.
+  ios-example:
+    needs: [tested-tree, changes]
+    # Anything but an explicit "false", including a failed changes job, runs this.
+    if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' && needs.changes.outputs.ios != 'false' }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: packages/react-native
+    steps:
+      - uses: actions/checkout@v6
+      - name: Record the Xcode version these builds use
+        run: xcodebuild -version
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: yarn install --immutable
+      - run: yarn nitrogen
+      - run: yarn prepare
+      - name: Download pinned PLCrashReporter with the workflow token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node ../../scripts/fetch-crash-reporter.mjs
       - run: yarn prepare:ios
       - run: yarn example expo prebuild --platform ios --clean
-      - run: yarn example build:ios
+      - run: yarn example build:ios COMPILER_INDEX_STORE_ENABLE=NO
 
   record-tested-tree:
-    needs: [package, android-example, ios-example]
+    needs: [package, android-example, ios-packed, ios-example]
     # A platform job skipped as unaffected is fine; a failed or cancelled one is not.
     if: ${{ github.event_name == 'pull_request' && !cancelled() && !failure() }}
     runs-on: ubuntu-latest

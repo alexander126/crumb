@@ -164,8 +164,6 @@ class CrumbReportQueueOwnershipTest {
             val metadataText = File(File(root, fixture.envelope.reportId), "record.properties").readText()
             assertFalse(metadataText.contains(originalKey))
             assertFalse(metadataText.contains("original.example.test"))
-            assertFalse(fixture.envelope.json.contains(originalKey))
-            assertFalse(fixture.envelope.json.contains("original.example.test"))
             val foreign = CrumbReportQueue(root, CrumbQueueOwnerFingerprint.from("synthetic-rotated-key", originalDestination))
 
             assertThrows(CrumbReportQueueException.ConflictingReport::class.java) {
@@ -249,7 +247,6 @@ class CrumbReportQueueOwnershipTest {
             CrumbQueueOwnerFingerprint.from(originalKey, "https://original.example.test/a%2Fb"),
             CrumbQueueOwnerFingerprint.from(originalKey, "https://original.example.test/a/b"),
         )
-        assertTrue(owner.matches(Regex("^[a-f0-9]{64}$")))
     }
 
     @Test

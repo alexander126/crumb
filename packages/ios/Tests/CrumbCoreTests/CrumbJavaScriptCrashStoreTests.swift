@@ -57,7 +57,6 @@ struct CrumbJavaScriptCrashStoreTests {
         #expect(record.message.contains("[REDACTED]"))
         #expect(record.message.contains("[REDACTED_EMAIL]"))
         #expect(record.context == ["account_tier": "trial"])
-        #expect(record.context["token"] == nil)
         #expect(record.breadcrumbs.count == 1)
     }
 

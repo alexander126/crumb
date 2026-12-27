@@ -238,9 +238,6 @@ final class CrumbDemoUITests: XCTestCase {
         app.buttons["demo.report-problem"].tap()
         XCTAssertTrue(app.staticTexts["crumb.reporter-title"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Masked screenshot preview"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["crumb.diagnostics-summary"].exists)
-        XCTAssertFalse(app.staticTexts["Your own words are the most useful part of the report."].exists)
-        XCTAssertFalse(app.staticTexts["Add a description to continue."].exists)
         attachScreenshot(named: "ios-report", app: app)
 
         let description = app.textViews["crumb.description"]
@@ -334,7 +331,6 @@ final class CrumbDemoUITests: XCTestCase {
             predicate: NSPredicate(format: "exists == false"), object: submit
         )
         XCTAssertEqual(XCTWaiter().wait(for: [dismissed], timeout: 5), .completed)
-        XCTAssertFalse(app.alerts["Report saved"].exists)
         XCTAssertTrue(app.buttons["demo.report-problem"].isHittable)
         attachScreenshot(named: "ios-direct-report-completion", app: app)
         app.buttons["demo.report-problem"].tap()

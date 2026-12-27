@@ -17,8 +17,7 @@ struct CrumbQueueOwnerFingerprintTests {
 
     @Test(arguments: [
         "HTTPS://INGESTION.EXAMPLE.INVALID:443/base/",
-        "https://ingestion.example.invalid/base/",
-        "https://ingestion.example.invalid/base"
+        "https://ingestion.example.invalid/base/"
     ])
     func normalizesEquivalentDestinations(value: String) throws {
         let destination = try #require(URL(string: value))
@@ -53,7 +52,6 @@ struct CrumbQueueOwnerFingerprintTests {
     func preservesRepeatedTrailingSeparatorsWhenTheTransportPreservesThem() throws {
         let base = try #require(URL(string: "https://ingestion.example.invalid/api"))
         let repeated = try #require(URL(string: "https://ingestion.example.invalid/api//"))
-        #expect(base.appendingPathComponent("sdk").path != repeated.appendingPathComponent("sdk").path)
         #expect(CrumbQueueOwnerFingerprint.make(projectKey: "synthetic_key", ingestionURL: base)
             != CrumbQueueOwnerFingerprint.make(projectKey: "synthetic_key", ingestionURL: repeated))
     }

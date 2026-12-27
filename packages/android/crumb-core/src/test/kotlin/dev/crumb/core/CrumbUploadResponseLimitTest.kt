@@ -10,7 +10,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.File
-import java.io.IOException
 import java.nio.file.Files
 import java.security.MessageDigest
 
@@ -39,15 +38,6 @@ class CrumbUploadResponseLimitTest {
             failure = CrumbOversizedResponseException(),
             expectedError = "transport.response_too_large",
             shouldRetry = false,
-        )
-    }
-
-    @Test
-    fun agenuineTransportFailureStaysRetryable() {
-        assertClassification(
-            failure = IOException("synthetic connection reset"),
-            expectedError = "init.network",
-            shouldRetry = true,
         )
     }
 

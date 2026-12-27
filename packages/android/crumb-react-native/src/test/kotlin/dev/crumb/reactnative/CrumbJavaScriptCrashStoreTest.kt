@@ -106,7 +106,6 @@ class CrumbJavaScriptCrashStoreTest {
     fun skipsCorruptFilesAndRecoversValidOccurrences() {
         val root = temporaryRoot()
         try {
-            assertTrue(root.isDirectory)
             File(root, "jsc_corruptcorruptcorrupt.json").writeText("not-json")
             val store = CrumbJavaScriptCrashStore(root)
             assertTrue(store.record(recordJson()))

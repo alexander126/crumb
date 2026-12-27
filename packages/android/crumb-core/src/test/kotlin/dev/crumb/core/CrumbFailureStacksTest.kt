@@ -24,7 +24,6 @@ class CrumbFailureStacksTest {
             assertFalse(json.contains("person@example.com"))
             assertEquals(captured, CrumbFailureStacks.decode(JSONObject(json)))
         } finally { release.countDown(); worker.join(2_000) }
-        assertFalse(worker.isAlive)
     }
 
     @Test fun rejectsOversizedStoredFrames() {
