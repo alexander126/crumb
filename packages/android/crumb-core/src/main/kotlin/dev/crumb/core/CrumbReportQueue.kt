@@ -179,6 +179,16 @@ class CrumbReportQueue internal constructor(
         return summaries
     }
 
+    /** Whether every new report is refused because of how many are retained. */
+    @CrumbInternalApi
+    @JvmSynthetic
+    @Synchronized
+    fun isAtReportLimit(): Boolean {
+        validateLimits()
+        prepareRoot()
+        return committedDirectories().size >= limits.maximumReports
+    }
+
     @Synchronized
     fun load(reportId: String): CrumbQueuedReportPayload {
         if (!validReportId(reportId)) throw CrumbReportQueueException.ReportNotFound()

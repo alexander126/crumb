@@ -137,9 +137,42 @@ class CrumbRecoveryUploadTest {
         assertEquals(1, completions.get())
     }
 
+    @Test
+    fun aFullQueueLeavesPendingFailuresUnreadUntilThereIsRoom() = withUpload(uploadEnabled = false) { activity, queue, _ ->
+        for (i in 1..50) enqueue(queue, queuedId(i))
+        recordCrash(activity)
+        val pending = activity.noBackupFilesDir.resolve("crumb/javascript-crashes")
+        // Reading the store deletes a corrupt record, so one that survives shows that nothing was read.
+        val corrupt = pending.resolve("jsc_corruptcorruptcorrupt.json").apply { writeText("not-json") }
+        val before = requireNotNull(pending.listFiles()).associate { it.name to it.readText() }
+
+        assertFalse(recover(activity))
+        assertEquals(before, requireNotNull(pending.listFiles()).associate { it.name to it.readText() })
+        assertEquals(50, queue.reports().size)
+
+        queue.remove(queuedId(1))
+        assertTrue(recover(activity))
+        assertFalse(corrupt.exists())
+        assertEquals(0, requireNotNull(pending.listFiles()).size)
+        assertTrue(queue.reports().any { it.reportId == reportId })
+    }
+
+    @Test
+    fun aFullQueueStillReleasesAFailureThatIsAlreadyQueued() = withUpload(uploadEnabled = false) { activity, queue, _ ->
+        // The process stopped after the report was queued and before the failure left the store.
+        enqueue(queue)
+        for (i in 1..49) enqueue(queue, queuedId(i))
+        recordCrash(activity)
+        assertTrue(recover(activity))
+        assertEquals(0, requireNotNull(activity.noBackupFilesDir.resolve("crumb/javascript-crashes").listFiles()).size)
+        assertEquals(50, queue.reports().size)
+    }
+
+    private fun queuedId(number: Int) = "rpt_Queued%026d".format(number)
+
     private val reportId = "rpt_RecoveryAAAAAAAAAAAAAAAAAAAAAAAA"
 
-    private fun enqueue(queue: CrumbReportQueue) {
+    private fun enqueue(queue: CrumbReportQueue, reportId: String = this.reportId) {
         queue.enqueue(CrumbSerializedReportEnvelope(
             reportId, System.currentTimeMillis(),
             """{"schema_version":"1.0","report_id":"$reportId","artifacts":[]}""",

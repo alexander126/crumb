@@ -2,14 +2,29 @@ import Foundation
 
 package enum CrumbJavaScriptCrashRecovery {
     package static func recover(settings: CrumbReportSettings) async -> Bool {
-        let store = CrumbJavaScriptCrashStore.shared
+        await recover(settings: settings, store: .shared, queue: .shared)
+    }
+
+    package static func recover(
+        settings: CrumbReportSettings,
+        store: CrumbJavaScriptCrashStore,
+        queue: CrumbReportQueue
+    ) async -> Bool {
+        // A full queue refuses every new report, so reading and sanitizing the pending failures would
+        // change nothing: they stay pending for a later launch. One that is already queued still has to
+        // leave the store, which the full pass below does.
+        let pendingIDs = store.pendingRecordIDs()
+        if !pendingIDs.isEmpty, (try? await queue.isAtReportLimit()) == true, let queued = try? await queue.reports() {
+            let queuedIDs = Set(queued.map(\.reportID))
+            guard pendingIDs.contains(where: { queuedIDs.contains(recoveryReportID(for: $0)) }) else { return false }
+        }
         let pending = store.records()
         guard !pending.isEmpty else { return false }
 
         var recovered = false
         for crash in pending {
             let reportID = recoveryReportID(for: crash.recordID)
-            if let queued = try? await CrumbReportQueue.shared.reports(),
+            if let queued = try? await queue.reports(),
                queued.contains(where: { $0.reportID == reportID }) {
                 recovered = store.remove(recordID: crash.recordID) || recovered
                 continue
@@ -18,7 +33,7 @@ package enum CrumbJavaScriptCrashRecovery {
 
             do {
                 let envelope = try CrumbReportEnvelopeBuilder.build(settings: settings, input: input)
-                _ = try await CrumbReportQueue.shared.enqueue(envelope: envelope, artifacts: [])
+                _ = try await queue.enqueue(envelope: envelope, artifacts: [])
                 if store.remove(recordID: crash.recordID) {
                     recovered = true
                 }

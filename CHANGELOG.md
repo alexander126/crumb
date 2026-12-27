@@ -41,6 +41,12 @@ Semantic Versioning while the public API is released.
   next step pointing to the project's Integrations page; setup writes no
   tracker choice or credential locally.
 
+### Fixed
+
+- iOS and Android: with a full report queue, every launch read and sanitized all
+  pending React Native JavaScript failures while `Crumb.start` waited, although
+  none could be queued. They are now left untouched until the queue has room.
+
 ## [0.0.1-rc.8] - Candidate
 
 See the [rc.8 release notes](docs/releases/0.0.1-rc.8.md). Publication and final

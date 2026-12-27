@@ -205,6 +205,13 @@ package actor CrumbReportQueue {
             .map(summary)
     }
 
+    /// Whether every new report is refused because of how many are retained.
+    package func isAtReportLimit() throws -> Bool {
+        try validateLimits()
+        try prepareRoot()
+        return try committedDirectories().count >= limits.maximumReports
+    }
+
     package func load(reportID: String) throws -> CrumbQueuedReportPayload {
         guard validReportID(reportID) else {
             throw CrumbReportQueueError.reportNotFound
