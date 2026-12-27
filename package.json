@@ -33,6 +33,7 @@
     "registry:bundle:maven": "node scripts/prepare-maven-central-bundle.mjs",
     "registry:publish:maven": "node scripts/publish-maven-central.mjs",
     "registry:publish:cocoapods": "node scripts/publish-cocoapods.mjs",
+    "clean:builds": "node scripts/clean-builds.mjs",
     "test": "npm run contracts:check && npm run test:ios && npm run test:android",
     "test:versioning": "node --test scripts/test/*.test.mjs"
   },
