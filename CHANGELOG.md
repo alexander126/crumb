@@ -43,11 +43,9 @@ Semantic Versioning while the public API is released.
 
 ### Fixed
 
-- A queued report that keeps failing to upload no longer holds back the reports
-  queued after it. An upload pass now skips a report that the server rejects
-  with a retryable error, stops after three such failures in a row, and starts
-  with the reports that have been attempted least. Delivery is therefore no
-  longer strictly oldest first after a failure.
+- A queued report that the server keeps rejecting with a retryable error no
+  longer holds back the reports queued after it. It is retried after them, so
+  delivery is oldest first only while no report has been rejected that way.
 
 ## [0.0.1-rc.8] - Candidate
 
