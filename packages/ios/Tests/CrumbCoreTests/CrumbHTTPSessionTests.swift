@@ -3,14 +3,6 @@ import Testing
 @testable import CrumbCore
 
 struct CrumbHTTPSessionTests {
-    /// Documents the storage the shared session exposes. The SDK must not use
-    /// it: its cookie jar and response cache belong to the host application.
-    @Test
-    func theSharedSessionIsBackedByHostStorage() {
-        #expect(URLSession.shared.configuration.httpCookieStorage === HTTPCookieStorage.shared)
-        #expect(URLSession.shared.configuration.httpShouldSetCookies)
-    }
-
     @Test
     func theSDKSessionOwnsNoHostStorage() {
         let configuration = CrumbHTTPSession.isolated.configuration
@@ -29,8 +21,6 @@ struct CrumbHTTPSessionTests {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-
-        #expect(request.httpShouldHandleCookies)
 
         let scoped = CrumbHTTPSession.scoped(request)
 

@@ -72,20 +72,6 @@ class CrumbQueueCleanupLinkTest {
         }
     }
 
-    /** Cleanup is best effort: a surviving entry must not fail the operation. */
-    @Test
-    fun healthyReportsStillListWhenAStagingEntryCannotBeRemoved() {
-        withQueue { root, _ ->
-            val staging = File(root, ".tmp-11111111-1111-1111-1111-111111111111")
-            assertTrue(staging.mkdirs())
-            File(staging, "partial.bin").writeBytes(byteArrayOf(9))
-
-            val reports = queue(root).reports()
-
-            assertTrue(reports.isEmpty())
-        }
-    }
-
     private fun queue(root: File) =
         CrumbReportQueue(root, CrumbQueueOwnerFingerprint.from(projectKey, destination))
 

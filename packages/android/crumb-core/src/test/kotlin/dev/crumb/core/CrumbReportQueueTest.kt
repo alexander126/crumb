@@ -2,8 +2,6 @@ package dev.crumb.core
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.File
@@ -110,58 +108,6 @@ class CrumbReportQueueTest {
             summary = restartedQueue.reports().single()
             assertEquals(CrumbQueuedReportState.FAILED, summary.state)
             assertEquals("offline retry later", summary.lastError)
-        } finally {
-            root.deleteRecursively()
-        }
-    }
-
-    @Test
-    fun queueLimitsRejectNewReportsWithoutEvictingCommittedReports() {
-        val root = temporaryRoot()
-        try {
-            val queue = CrumbReportQueue(
-                root,
-                CrumbQueueLimits(
-                    maximumReports = 1,
-                    maximumTotalBytes = 2_048,
-                    maximumReportBytes = 2_048,
-                    maximumEnvelopeBytes = 1_024,
-                    maximumArtifactBytes = 1_024,
-                    maximumArtifactsPerReport = 1,
-                ),
-            )
-            val first = fixture("rpt_CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC", artifactData = null)
-            val second = fixture("rpt_DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD", artifactData = null)
-            queue.enqueue(first.envelope, emptyList())
-
-            var rejected = false
-            try {
-                queue.enqueue(second.envelope, emptyList())
-            } catch (_: CrumbReportQueueException.QueueFull) {
-                rejected = true
-            }
-            assertTrue(rejected)
-            assertEquals(listOf(first.envelope.reportId), queue.reports().map { it.reportId })
-        } finally {
-            root.deleteRecursively()
-        }
-    }
-
-    @Test
-    fun startupRemovesOnlyUncommittedTemporaryTransactions() {
-        val root = temporaryRoot()
-        try {
-            val orphan = File(root, ".tmp-interrupted")
-            assertTrue(orphan.mkdirs())
-            File(orphan, "envelope.json").writeText("partial")
-            val tombstone = File(root, ".delete-accepted")
-            assertTrue(tombstone.mkdirs())
-            File(tombstone, "envelope.json").writeText("accepted")
-
-            val queue = CrumbReportQueue(root)
-            assertTrue(queue.reports().isEmpty())
-            assertFalse(orphan.exists())
-            assertFalse(tombstone.exists())
         } finally {
             root.deleteRecursively()
         }

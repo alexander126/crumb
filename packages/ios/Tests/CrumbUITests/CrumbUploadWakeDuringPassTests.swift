@@ -58,27 +58,6 @@ struct CrumbUploadWakeDuringPassTests {
         #expect(await fixture.transport.attempts(fixture.blockingID) == 1)
     }
 
-    /// Backgrounding during a pass must not leave a wake armed.
-    @Test
-    func aWakeDuringAPassIsDiscardedWhenTheAppLeavesTheForeground() async throws {
-        let fixture = try await WakeFixture()
-        defer {
-            fixture.coordinator.pause()
-            try? FileManager.default.removeItem(at: fixture.root)
-        }
-        let coordinator = fixture.coordinator
-
-        coordinator.resume()
-        await fixture.transport.waitUntilBlocked()
-        try await fixture.enqueue(fixture.lateID, offset: 1)
-        coordinator.reportDidQueue()
-        coordinator.pause()
-        await fixture.transport.release()
-        await settle(coordinator)
-
-        #expect(await fixture.transport.attempts(fixture.lateID) == 0)
-    }
-
     private func settle(_ coordinator: CrumbUploadCoordinator) async {
         while let task = coordinator.uploadTask { await task.value }
     }

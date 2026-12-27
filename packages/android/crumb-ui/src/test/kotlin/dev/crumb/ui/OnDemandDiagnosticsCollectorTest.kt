@@ -62,7 +62,6 @@ class OnDemandDiagnosticsCollectorTest {
             collect = { throw IllegalStateException("synthetic failure") },
         )
 
-        assertNotNull(snapshot)
         assertTrue(snapshot.capturedAtMillis > 0)
         assertTrue(snapshot.processName.isNotEmpty())
     }

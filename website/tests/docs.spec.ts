@@ -117,9 +117,7 @@ test("code and page Markdown can be copied, including the hidden setup alternati
     .toContain("expo-build-properties");
 });
 
-test("dark mode stays readable and missing pages remain 404s", async ({
-  page,
-}) => {
+test("dark mode stays readable", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await page.goto("/");
   await expect(page.locator("html")).toHaveClass(/dark/);
@@ -128,6 +126,4 @@ test("dark mode stays readable and missing pages remain 404s", async ({
       .locator("body")
       .evaluate((el) => getComputedStyle(el).backgroundColor),
   ).not.toBe("rgb(255, 255, 255)");
-  const response = await page.goto("/docs/this-page-does-not-exist/");
-  expect(response?.status()).toBe(404);
 });

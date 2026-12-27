@@ -138,6 +138,7 @@ struct CrumbLogSanitizerTests {
         #expect(!sanitized.contains("synthetic-query"))
         #expect(!sanitized.contains("4111"))
         #expect(!sanitized.contains("\n"))
+        #expect(sanitized.contains("https://[REDACTED]@example.invalid"))
         #expect(sanitized.contains("[REDACTED_EMAIL]"))
         #expect(sanitized.contains("[REDACTED_NUMBER]"))
         #expect(sanitized.contains("forged-line"))

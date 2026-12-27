@@ -17,9 +17,11 @@ struct CrumbRenderingTests {
     }
     @Test func boundsHighRefreshSamplesAndRejectsInvalidDurations() throws {
         let buffer = CrumbRenderingBuffer()
-        for _ in 0..<2000 { buffer.record(now: 10, frameMs: 8, budgetMs: 8) }
+        // Into an empty buffer: a full one would drop these whatever they held.
         buffer.record(now: 10, frameMs: .nan, budgetMs: 8)
         buffer.record(now: 10, frameMs: 6000, budgetMs: 8)
+        #expect(buffer.snapshot(now: 10) == nil)
+        for _ in 0..<2000 { buffer.record(now: 10, frameMs: 8, budgetMs: 8) }
         #expect(try #require(buffer.snapshot(now: 10)).sampleCount == 1000)
     }
 }

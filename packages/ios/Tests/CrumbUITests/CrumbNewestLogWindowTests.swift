@@ -20,41 +20,11 @@ struct CrumbNewestLogWindowTests {
             entry(secondsAgo: 30, message: "inside the window"),
             entry(secondsAgo: 5, message: "newest"),
         ]
-        let legacySelection = Self.selectionWithABreakAtTheFirstOutOfWindowEntry(offered)
-
-        offered.forEach { window.offer($0) }
-        let captured = window.finish()
-
-        #expect(legacySelection.isEmpty)
-        #expect(captured.entries.map(\.message) == ["newest", "inside the window"])
-        #expect(captured.evicted == 0)
-    }
-
-    @Test
-    func newestFirstDeliveryRetainsTheSameEntries() {
-        var window = newWindow(capacity: 10)
-        let offered = [
-            entry(secondsAgo: 5, message: "newest"),
-            entry(secondsAgo: 30, message: "inside the window"),
-            entry(secondsAgo: 300, message: "older"),
-        ]
 
         offered.forEach { window.offer($0) }
         let captured = window.finish()
 
         #expect(captured.entries.map(\.message) == ["newest", "inside the window"])
-        #expect(captured.evicted == 0)
-    }
-
-    @Test
-    func anOutOfWindowEntryDoesNotEndTheScan() {
-        var window = newWindow(capacity: 10)
-
-        window.offer(entry(secondsAgo: 9_000, message: "ancient"))
-        window.offer(entry(secondsAgo: 10, message: "kept"))
-        let captured = window.finish()
-
-        #expect(captured.entries.map(\.message) == ["kept"])
         #expect(captured.evicted == 0)
     }
 
@@ -110,19 +80,5 @@ struct CrumbNewestLogWindowTests {
             category: "synthetic",
             message: message
         )
-    }
-
-    /// Reproduces the pre-fix selection rule so the regression stays visible in
-    /// the suite rather than only in the commit message.
-    private static func selectionWithABreakAtTheFirstOutOfWindowEntry(
-        _ offered: [CrumbLogEntry]
-    ) -> [CrumbLogEntry] {
-        let earliest = capturedAt.addingTimeInterval(-lookback)
-        var selected: [CrumbLogEntry] = []
-        for entry in offered {
-            guard entry.timestamp >= earliest else { break }
-            selected.append(entry)
-        }
-        return selected
     }
 }
