@@ -16,7 +16,7 @@ const workflowInputs = [
   /^CrumbSDK[A-Za-z]*\.podspec$/,
   /^Package\.swift$/,
   /^VERSION$/,
-  /^scripts\/(?:ios-required-reasons|fetch-crash-reporter|ci-changed-platforms)\.mjs$/,
+  /^scripts\/(?:ios-required-reasons|fetch-crash-reporter|ci-changed-platforms|ci-tested-tree)\.mjs$/,
   /^\.github\/workflows\/react-native-(?:ci|npm-publish)\.yml$/,
 ];
 
