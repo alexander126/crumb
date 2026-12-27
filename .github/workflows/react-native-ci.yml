@@ -13,6 +13,7 @@ on:
       - "scripts/ios-required-reasons.mjs"
       - "scripts/fetch-crash-reporter.mjs"
       - "scripts/ci-changed-platforms.mjs"
+      - "scripts/ci-tested-tree.mjs"
       - "VERSION"
       - ".github/workflows/react-native-ci.yml"
       - ".github/workflows/react-native-npm-publish.yml"
@@ -29,6 +30,7 @@ on:
       - "scripts/ios-required-reasons.mjs"
       - "scripts/fetch-crash-reporter.mjs"
       - "scripts/ci-changed-platforms.mjs"
+      - "scripts/ci-tested-tree.mjs"
       - "VERSION"
       - ".github/workflows/react-native-ci.yml"
       - ".github/workflows/react-native-npm-publish.yml"
@@ -41,6 +43,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  tested-tree:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      tested: ${{ steps.lookup.outputs.tested }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/ci-tested-tree.mjs check react-native-ci "${BEFORE}"
+
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -58,6 +79,9 @@ jobs:
         run: node scripts/ci-changed-platforms.mjs "${BASE}"
 
   package:
+    needs: tested-tree
+    # Anything but an explicit "true", including a failed lookup, runs the job.
+    if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -79,9 +103,9 @@ jobs:
       - run: yarn pack:check
 
   android-example:
-    needs: changes
+    needs: [tested-tree, changes]
     # Anything but an explicit "false", including a failed changes job, runs this.
-    if: ${{ !cancelled() && needs.changes.outputs.android != 'false' }}
+    if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' && needs.changes.outputs.android != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     defaults:
@@ -110,9 +134,9 @@ jobs:
         run: yarn test:android-release --no-daemon
 
   ios-example:
-    needs: changes
+    needs: [tested-tree, changes]
     # Anything but an explicit "false", including a failed changes job, runs this.
-    if: ${{ !cancelled() && needs.changes.outputs.ios != 'false' }}
+    if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' && needs.changes.outputs.ios != 'false' }}
     runs-on: macos-26
     timeout-minutes: 45
     defaults:
@@ -140,3 +164,22 @@ jobs:
       - run: yarn prepare:ios
       - run: yarn example expo prebuild --platform ios --clean
       - run: yarn example build:ios
+
+  record-tested-tree:
+    needs: [package, android-example, ios-example]
+    # A platform job skipped as unaffected is fine; a failed or cancelled one is not.
+    if: ${{ github.event_name == 'pull_request' && !cancelled() && !failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - id: marker
+        run: |
+          echo "name=$(node scripts/ci-tested-tree.mjs name react-native-ci)" >> "${GITHUB_OUTPUT}"
+          git rev-parse "HEAD^{tree}" > tested-tree.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ steps.marker.outputs.name }}
+          path: tested-tree.txt
+          overwrite: true
+          retention-days: 30

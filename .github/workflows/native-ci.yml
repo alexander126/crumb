@@ -13,7 +13,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  tested-tree:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      tested: ${{ steps.lookup.outputs.tested }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/ci-tested-tree.mjs check native-ci "${BEFORE}"
+
   release-gate:
+    needs: tested-tree
+    # Anything but an explicit "true", including a failed lookup, runs the gate.
+    if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -43,3 +65,22 @@ jobs:
           path: dist/release/*
           if-no-files-found: error
           retention-days: 14
+
+  record-tested-tree:
+    needs: [release-gate]
+    # A platform job skipped as unaffected is fine; a failed or cancelled one is not.
+    if: ${{ github.event_name == 'pull_request' && !cancelled() && !failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - id: marker
+        run: |
+          echo "name=$(node scripts/ci-tested-tree.mjs name native-ci)" >> "${GITHUB_OUTPUT}"
+          git rev-parse "HEAD^{tree}" > tested-tree.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ steps.marker.outputs.name }}
+          path: tested-tree.txt
+          overwrite: true
+          retention-days: 30
