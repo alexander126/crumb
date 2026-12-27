@@ -41,6 +41,13 @@ Semantic Versioning while the public API is released.
   next step pointing to the project's Integrations page; setup writes no
   tracker choice or credential locally.
 
+### Fixed
+
+- iOS and Android: saving a React Native JavaScript failure sanitized every
+  failure still waiting on the device again, while the JavaScript thread waited.
+  Only a pending failure that the new one merges into is now sanitized again.
+  Limits, merging and the removal of corrupt files are unchanged.
+
 ## [0.0.1-rc.8] - Candidate
 
 See the [rc.8 release notes](docs/releases/0.0.1-rc.8.md). Publication and final
