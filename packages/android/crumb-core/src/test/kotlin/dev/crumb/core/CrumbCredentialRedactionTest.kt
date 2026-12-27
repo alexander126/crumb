@@ -123,4 +123,29 @@ class CrumbCredentialRedactionTest {
             assertTrue(token.take(8), CrumbFailureText.sanitize("$token $address") == "$expected [REDACTED_EMAIL]")
         }
     }
+
+    /** Only `*`, `+`, and `*?` on a single character class: the JVM cannot show what others do on Android. */
+    @Test
+    fun emailRuleUsesOnlyQuantifiersThatStaySafeOnVeryLongTokensOnAndroid() {
+        val pattern = CrumbFailureText::class.java.getDeclaredField("emailPattern")
+            .apply { isAccessible = true }
+            .get(null) as Regex
+
+        assertFalse(pattern.pattern, usesUnsafeQuantifier(pattern.pattern))
+        listOf("[A-Z]++@", "[A-Z]*+@", "[A-Z]{2,}", "(?:[A-Z]+@)*", "(?:[A-Z]@)+").forEach { unsafe ->
+            assertTrue(unsafe, usesUnsafeQuantifier(unsafe))
+        }
+    }
+
+    @Test
+    fun emailRuleReturnsTextWithoutAnAtSignUnchanged() {
+        val value = "%7B%22id%22%7D plain text, no address"
+
+        assertEquals(value, CrumbFailureText.redactEmails(value))
+    }
+
+    private fun usesUnsafeQuantifier(pattern: String): Boolean {
+        val withoutClasses = pattern.replace(Regex("""\[[^\]]*\]"""), "C")
+        return Regex("""[*+?]\+|\{|\)[*+]""").containsMatchIn(withoutClasses)
+    }
 }

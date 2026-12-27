@@ -211,8 +211,6 @@ object CrumbCustomContextSanitizer {
         "address",
     )
 
-    private val valueReplacements = CrumbFailureText.REDACTIONS
-
     fun isValidKey(value: String): Boolean =
         value.toByteArray(StandardCharsets.UTF_8).size <= maximumKeyBytes && keyPattern.matches(value)
 
@@ -243,9 +241,7 @@ object CrumbCustomContextSanitizer {
     }
 
     private fun sanitizeValue(value: String): String {
-        val sanitized = valueReplacements.fold(value) { result, (pattern, replacement) ->
-            result.replace(pattern, replacement)
-        }
+        val sanitized = CrumbFailureText.redact(value)
         val printable = sanitized.map { character ->
             if (character.isISOControl()) ' ' else character
         }.joinToString("").trim()
