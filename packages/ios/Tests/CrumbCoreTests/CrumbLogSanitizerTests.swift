@@ -143,4 +143,94 @@ struct CrumbLogSanitizerTests {
         #expect(sanitized.contains("[REDACTED_NUMBER]"))
         #expect(sanitized.contains("forged-line"))
     }
+
+    @Test
+    func compilesEachPatternOnceAndReusesIt() {
+        let first = CrumbLogSanitizer.redactions
+        _ = CrumbLogSanitizer.sanitize("password=synthetic-password")
+        let second = CrumbLogSanitizer.redactions
+
+        #expect(first.count == 10)
+        #expect(zip(first, second).allSatisfy { $0.expression === $1.expression })
+        #expect(CrumbLogSanitizer.controlCharacters.expression === CrumbLogSanitizer.controlCharacters.expression)
+        #expect(CrumbLogSanitizer.controlCharactersExceptNewlines.expression
+            === CrumbLogSanitizer.controlCharactersExceptNewlines.expression)
+    }
+
+    @Test
+    func matchesUncompiledReplacementForGeneratedInput() {
+        var generator = SeededGenerator(state: 0x5EED)
+        for _ in 0..<1_500 {
+            let raw = generatedInput(using: &generator)
+            for preserveNewlines in [false, true] {
+                #expect(CrumbLogSanitizer.sanitize(raw, preserveNewlines: preserveNewlines)
+                    == uncompiledSanitize(raw, preserveNewlines: preserveNewlines))
+            }
+        }
+    }
+
+    @Test
+    func redactsConsistentlyFromConcurrentCallers() {
+        var generator = SeededGenerator(state: 0xC0C0)
+        let inputs = (0..<64).map { _ in generatedInput(using: &generator) }
+        let expected = inputs.map { uncompiledSanitize($0, preserveNewlines: false) }
+        let mismatches = MismatchCounter()
+
+        DispatchQueue.concurrentPerform(iterations: 4_000) { index in
+            if CrumbLogSanitizer.sanitize(inputs[index % 64]) != expected[index % 64] {
+                mismatches.increment()
+            }
+        }
+
+        #expect(mismatches.count == 0)
+    }
+}
+
+/// The same patterns, order and templates applied through `String.replacingOccurrences`, which
+/// compiles on every call. Sharing compiled expressions must never change what is redacted.
+private func uncompiledSanitize(_ value: String, preserveNewlines: Bool) -> String {
+    let final = preserveNewlines
+        ? CrumbLogSanitizer.controlCharactersExceptNewlines
+        : CrumbLogSanitizer.controlCharacters
+    return (CrumbLogSanitizer.redactions + [final]).reduce(value) { result, replacement in
+        result.replacingOccurrences(
+            of: replacement.expression.pattern,
+            with: replacement.template,
+            options: .regularExpression
+        )
+    }
+}
+
+private func generatedInput(using generator: inout SeededGenerator) -> String {
+    let fragments = [
+        "password=synthetic", #""token": "a\"b c""#, "'secret':'x", "Authorization: Bearer abc.def==, x",
+        "Cookie: a=b; c=d\n  folded", #"api_key={"a":[1,2]}"#, "https://u:p@example.invalid/a?b=c&d=e#f",
+        "user@example.invalid", "4111 1111 1111 1111", "\u{0}\u{7}\t", "\r\n", "\n", "\u{2028}", "\u{85}",
+        "é😀", "e\u{301}", "\u{661}\u{662}", "to\u{212A}en=x", "[REDACTED]", "token=[REDACTED] ok",
+        "set-cookie : z", "plain words", " ", "\\", "\"", "'", "$1", "{", "}", ":", "="
+    ]
+    let separator = Bool.random(using: &generator) ? " " : ""
+    return (0..<Int.random(in: 1...9, using: &generator))
+        .map { _ in fragments.randomElement(using: &generator)! }
+        .joined(separator: separator)
+}
+
+private struct SeededGenerator: RandomNumberGenerator {
+    var state: UInt64
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var value = state
+        value = (value ^ (value >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        value = (value ^ (value >> 27)) &* 0x94D0_49BB_1331_11EB
+        return value ^ (value >> 31)
+    }
+}
+
+private final class MismatchCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = 0
+
+    var count: Int { lock.withLock { value } }
+    func increment() { lock.withLock { value += 1 } }
 }
