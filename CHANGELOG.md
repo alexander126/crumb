@@ -41,6 +41,13 @@ Semantic Versioning while the public API is released.
   next step pointing to the project's Integrations page; setup writes no
   tracker choice or credential locally.
 
+### Fixed
+
+- Android and React Native: redacting email addresses now takes time
+  proportional to the text. A long unbroken token, such as a percent-encoded
+  payload in a log or description, could take seconds. The same characters are
+  redacted as before.
+
 ## [0.0.1-rc.8] - Candidate
 
 See the [rc.8 release notes](docs/releases/0.0.1-rc.8.md). Publication and final

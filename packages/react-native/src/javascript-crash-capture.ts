@@ -677,8 +677,8 @@ function sanitizeText(
     .replace(
       /\b(authorization|cookie|set-cookie|password|passwd|secret|token|api[_-]?key)\s*[:=]\s*("[^"]*"|'[^']*'|[^\s,;]+)/gi,
       '$1=[REDACTED]'
-    )
-    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[REDACTED_EMAIL]')
+    );
+  sanitized = redactEmails(sanitized)
     .replace(/\b(?:\d[ -]*?){13,19}\b/g, '[REDACTED_NUMBER]')
     .replace(/([?&][A-Za-z0-9._~-]+)=([^&#\s]*)/g, '$1=[REDACTED]')
     .replace(/\r\n?/g, '\n');
@@ -690,6 +690,26 @@ function sanitizeText(
     })
     .join('');
   return truncateUtf8(sanitized.trim(), maximumBytes);
+}
+
+// Either an address, or the whole run of address characters so that a run is
+// scanned once instead of again from every word boundary inside it.
+const EMAIL_OR_RUN =
+  /([.%+-]*)(\w[A-Z0-9._%+-]*@[A-Z0-9.-]+\.[A-Z]{2,}\b(?:[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b)*)|[A-Z0-9._%+-]+/gi;
+
+/**
+ * Redacts what `\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b` matches, in linear
+ * time. Avoids lookbehind, which JavaScriptCore lacks before iOS 16.4.
+ */
+function redactEmails(value: string): string {
+  if (!value.includes('@')) return value;
+  return value.replace(
+    EMAIL_OR_RUN,
+    (run: string, leading: string, addresses?: string) =>
+      addresses === undefined
+        ? run
+        : leading + '[REDACTED_EMAIL]'.repeat(addresses.split('@').length - 1)
+  );
 }
 
 function fingerprintFor(normalized: {

@@ -21,7 +21,12 @@ internal object LogSanitizer {
         Regex(credentialPrefix + """(?!["']|\[REDACTED\](?=[\s,;}\]]|$))[^\s,;}\]]+""") to "$1[REDACTED]",
         Regex("(?i)(https?://)[^/\\s:@]+:[^/@\\s]+@") to "$1[REDACTED]@",
         Regex("(?i)\\bBearer\\s+[A-Za-z0-9._~+/=-]+") to "Bearer [REDACTED]",
-        Regex("(?i)\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b") to "[REDACTED_EMAIL]",
+        // Matches `\b[A-Z0-9._%+-]+@...`, but tries each run of address characters once, from its start or
+        // from the previous address, instead of again from every word boundary inside it. The group keeps any
+        // punctuation before that boundary. `\G` needs one pass over the text, as `replace` does; not `findAll`.
+        Regex(
+            """(?i)(?:\G|(?<![A-Z0-9._%+-]))((?>[A-Z0-9._%+-]*?\b))[A-Z0-9._%+-]++@[A-Z0-9.-]+\.[A-Z]{2,}\b""",
+        ) to "$1[REDACTED_EMAIL]",
         Regex("\\b(?:\\d[ -]*?){13,19}\\b") to "[REDACTED_NUMBER]",
         Regex("([?&][A-Za-z0-9._~-]+)=([^&#\\s]*)") to "$1=[REDACTED]",
         Regex("[\\u0000-\\u001F\\u007F]") to " ",
