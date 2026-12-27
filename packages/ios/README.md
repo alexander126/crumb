@@ -43,10 +43,15 @@ PaymentCardView()
     .crumbMaskInScreenshots()
 ```
 
+A `UITextField` or `UITextView` in secure-entry mode (`isSecureTextEntry`) is
+masked without a mark. A SwiftUI `SecureField` is covered while SwiftUI backs
+it with a UIKit text field; add `.crumbMaskInScreenshots()` to be certain, and
+mark any field that can show its text.
+
 `CrumbPrivacyOptions(maskAllTextInputs: true)` also masks every `UITextField`
 and `UITextView`; it is off by default.
 `CrumbPrivacyOptions(maskScreenshotsBeforeUpload: false)` attaches the full
-screenshot with nothing masked, marked regions included.
+screenshot with nothing masked, marked regions and password fields included.
 
 `CrumbReporterOptions` controls system/light/dark appearance and the optional
 category field. `evidence` is a local allowlist for optional sources. Custom

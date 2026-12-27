@@ -147,10 +147,11 @@ const opened = await Crumb.show();
 Shake invocation is enabled by default while the app is foregrounded. Configure
 `invocation: ['programmatic']` to disable it.
 
-Screenshots are attached in full by default. `privacy: { maskAllTextInputs:
-true }` masks every native text input, natively marked regions are masked
-either way, and `privacy: { maskScreenshotsBeforeUpload: false }` attaches the
-full screenshot with nothing masked.
+Screenshots are attached in full by default, except that a `<TextInput
+secureTextEntry />` is masked. `privacy: { maskAllTextInputs: true }` masks
+every native text input, natively marked regions are masked either way, and
+`privacy: { maskScreenshotsBeforeUpload: false }` attaches the full screenshot
+with nothing masked, password fields included.
 
 Reporter theme, evidence, custom context, and workspace policy use the same
 native-owned contract as Swift and Kotlin. A configured policy fetch is

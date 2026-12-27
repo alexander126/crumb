@@ -7,10 +7,13 @@ import android.graphics.Color
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.text.InputType
+import android.text.method.PasswordTransformationMethod
 import android.view.PixelCopy
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.TextView
 import dev.crumb.core.CrumbArtifactManifest
 import dev.crumb.core.CrumbCaptureOptions
 import dev.crumb.core.CrumbPrivacyOptions
@@ -130,16 +133,16 @@ internal object CrumbScreenshotArtifactPipeline {
 
     private fun capturePlan(root: View, privacy: CrumbPrivacyOptions): CapturePlan {
         // `maskScreenshotsBeforeUpload` is the master switch. A host that turns it off asked for
-        // the full screenshot, so neither automatic text-input regions nor host-marked regions
-        // are painted over.
+        // the full screenshot, so password fields, automatic text-input regions and host-marked
+        // regions all stay visible.
         val maskViews = if (privacy.maskScreenshotsBeforeUpload) {
             sensitiveViews(root, privacy.maskAllTextInputs)
         } else {
             emptyList()
         }
-        // The recorded state is a claim about this image. It says "masked" only when the host
-        // asked for something to be hidden here: every text input, or a view it marked on this
-        // screen. A full screenshot taken with the defaults is recorded as not masked.
+        // The recorded state is a claim about this image. It says "masked" only when something
+        // was to be hidden here: every text input, a password field, or a view the host marked on
+        // this screen. A full screenshot taken with the defaults is recorded as not masked.
         val maskingConfigured = privacy.maskScreenshotsBeforeUpload &&
             (privacy.maskAllTextInputs || maskViews.isNotEmpty())
         val regions = maskViews.mapNotNull { view ->
@@ -198,7 +201,10 @@ internal object CrumbScreenshotArtifactPipeline {
 
     private fun sensitiveViews(view: View, includeTextInputs: Boolean): List<View> {
         val matches = mutableListOf<View>()
-        if (CrumbScreenshotMasking.isMasked(view) || (includeTextInputs && view is EditText)) {
+        if (
+            CrumbScreenshotMasking.isMasked(view) || isPasswordField(view) ||
+            (includeTextInputs && view is EditText)
+        ) {
             matches += view
         }
         if (view is ViewGroup) {
@@ -207,6 +213,27 @@ internal object CrumbScreenshotArtifactPipeline {
             }
         }
         return matches
+    }
+
+    /**
+     * A password field is masked without the host asking. The system already draws dots for it,
+     * but those still show the length and, briefly, the last character typed.
+     *
+     * The input type is checked as well as the transformation, so a field stays masked while a
+     * "show password" toggle that only swaps the transformation has its text in the clear. A
+     * field declared as `textVisiblePassword` is ordinary visible text and is not matched.
+     */
+    private fun isPasswordField(view: View): Boolean {
+        if (view !is TextView) return false
+        if (view.transformationMethod is PasswordTransformationMethod) return true
+        val variation = view.inputType and InputType.TYPE_MASK_VARIATION
+        return when (view.inputType and InputType.TYPE_MASK_CLASS) {
+            InputType.TYPE_CLASS_TEXT ->
+                variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                    variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+            InputType.TYPE_CLASS_NUMBER -> variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            else -> false
+        }
     }
 
     private fun maskOpaque(

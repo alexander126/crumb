@@ -197,7 +197,8 @@ available for review or the investigator inbox.
 
 ## Privacy and trust requirements
 
-- Screenshots are attached in full by default.
+- Screenshots are attached in full by default, except that native password
+  fields are masked.
 - Hosts can mask marked regions, mask every text input, and disable screenshot
   capture entirely.
 - The reporter can preview and remove the screenshot.

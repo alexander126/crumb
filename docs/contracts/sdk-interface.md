@@ -61,8 +61,8 @@ application binary. It is not treated as a secret and never authorizes reads.
 - A report session preserves its form or draft state across rotation and
   backgrounding. Destruction of its host without recreation ends the session.
 - The screenshot is captured before Crumb UI is placed over the host app.
-- Text inputs and host-marked regions are made fully opaque before the first
-  PNG encoding. The final preview, SHA-256, manifest, storage, and transport all
+- Host-marked regions, password fields and, when text-input masking is on,
+  text inputs are made fully opaque before the first PNG encoding. The final preview, SHA-256, manifest, storage, and transport all
   consume the same bounded encoded bytes.
 - Removing a screenshot removes its bytes and manifest; it does not rewrite an
   enabled capture attempt as configuration-disabled.

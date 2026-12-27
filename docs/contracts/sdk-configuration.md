@@ -31,8 +31,9 @@ By default the reporter sends a report straight from the form. Setting
 evidence, with its technical detail, before the report is sent. The option only
 changes what the user is shown; it never changes what is collected.
 
-Screenshots are attached in full by default. Host-marked regions are masked;
-`privacy.maskAllTextInputs: true` also masks every text input;
+Screenshots are attached in full by default. Host-marked regions and password
+fields are masked; `privacy.maskAllTextInputs: true` also masks every text
+input;
 `privacy.maskScreenshotsBeforeUpload: false` is the master switch that attaches
 the full screenshot with nothing masked. Only local configuration changes
 masking.
