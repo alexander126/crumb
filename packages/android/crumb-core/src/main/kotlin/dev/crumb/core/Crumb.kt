@@ -266,8 +266,33 @@ sealed class CrumbStartException(message: String) : IllegalArgumentException(mes
 }
 
 object Crumb {
+    private class EvaluatedPolicy(
+        val status: CrumbPolicyStatus,
+        val policyIsValid: Boolean,
+        val settings: CrumbEffectivePolicy,
+    )
+
     private val lock = Any()
+
+    /** Test seam: policy expiry is read from this clock on every call. */
+    @get:JvmSynthetic
+    @set:JvmSynthetic
+    internal var clock: () -> Long = System::currentTimeMillis
+
+    /**
+     * Evaluating a policy sanitizes the whole custom context, and callers ask
+     * for the settings on every frame and every log entry. The result depends
+     * on the configuration, on the policy, on the status and on whether the
+     * policy is valid at this moment. Assigning one of the first two drops the
+     * result in its setter, so no assignment can leave a stale one;
+     * [effectiveSettings] checks the rest.
+     */
+    private var evaluatedPolicy: EvaluatedPolicy? = null
     private var configuration: CrumbConfiguration? = null
+        set(value) {
+            field = value
+            evaluatedPolicy = null
+        }
     private var screenContext: String? = null
 
     /** Adapter bridge; malformed input clears the current static screen. */
@@ -275,6 +300,10 @@ object Crumb {
         screenContext = CrumbScreenContext.validate(json)
     }
     private var workspacePolicy: CrumbWorkspacePolicy? = null
+        set(value) {
+            field = value
+            evaluatedPolicy = null
+        }
     private val highestWorkspacePolicyVersionByScope = mutableMapOf<String, Int>()
     private var policyStatus: CrumbPolicyStatus = CrumbPolicyStatus.NOT_FETCHED
 
@@ -305,6 +334,13 @@ object Crumb {
             values = configuration.customContext.values.toMap(),
             allowedKeys = configuration.customContext.allowedKeys.toSet(),
         ),
+    )
+
+    /** The same for a policy: its evaluation is remembered, so its sets must not change. */
+    private fun owned(policy: CrumbWorkspacePolicy) = policy.copy(
+        disabledEvidence = policy.disabledEvidence.toSet(),
+        hiddenReporterFields = policy.hiddenReporterFields.toSet(),
+        allowedContextKeys = policy.allowedContextKeys.toSet(),
     )
 
     @JvmStatic
@@ -345,7 +381,13 @@ object Crumb {
         reportSettings()
     }
 
-    /** Internal bridge for the native UI module; not part of the intended public SDK interface. */
+    /**
+     * Internal bridge for the native UI module; not part of the intended public SDK interface.
+     *
+     * The caller gets its own copies of the evaluated collections. Kotlin's Set
+     * and Map can be cast to mutable ones, and a change made there must not
+     * reach the remembered evaluation that later calls read.
+     */
     @JvmSynthetic
     fun reportSettings(screenContextJSON: String? = null): CrumbReportSettings = synchronized(lock) {
         val activeConfiguration = configuration ?: error("Crumb.start must be called first")
@@ -358,11 +400,11 @@ object Crumb {
             diagnostics = activeConfiguration.diagnostics,
             privacy = activeConfiguration.privacy,
             reporter = activeConfiguration.reporter.copy(
-                visibleFields = effective.reporterFields,
+                visibleFields = effective.reporterFields.toSet(),
             ),
-            evidence = effective.evidence,
+            evidence = effective.evidence.toSet(),
             application = activeConfiguration.application,
-            customContext = effective.customContext,
+            customContext = effective.customContext.toMap(),
             policyStatus = effective.status,
             workspacePolicyVersion = effective.workspacePolicyVersion,
             screenContext = if (CrumbEvidenceCategory.CUSTOM_CONTEXT in effective.evidence) {
@@ -399,7 +441,7 @@ object Crumb {
     fun beginWorkspacePolicyFetch() = synchronized(lock) {
         val activeConfiguration = configuration ?: error("Crumb.start must be called first")
         if (activeConfiguration.workspacePolicy.url != null) {
-            policyStatus = if (workspacePolicy?.isValidAt(System.currentTimeMillis()) == true) {
+            policyStatus = if (workspacePolicy?.isValidAt(clock()) == true) {
                 CrumbPolicyStatus.CACHED
             } else {
                 CrumbPolicyStatus.FETCHING
@@ -410,19 +452,20 @@ object Crumb {
     @JvmSynthetic
     fun applyWorkspacePolicy(policy: CrumbWorkspacePolicy, source: CrumbPolicySource): Boolean = synchronized(lock) {
         val activeConfiguration = configuration ?: error("Crumb.start must be called first")
-        val now = System.currentTimeMillis()
+        val now = clock()
+        val owned = owned(policy)
         val scope = CrumbPolicy.scopeKey(
             projectKey = activeConfiguration.projectKey,
             environment = activeConfiguration.environment,
             url = activeConfiguration.workspacePolicy.url,
         )
         if (activeConfiguration.workspacePolicy.url == null ||
-            !policy.isValidAt(now) ||
+            !owned.isValidAt(now) ||
             (highestWorkspacePolicyVersionByScope[scope]?.let { policy.version < it } == true)
         ) {
             return@synchronized false
         }
-        workspacePolicy = policy
+        workspacePolicy = owned
         highestWorkspacePolicyVersionByScope[scope] = maxOf(
             highestWorkspacePolicyVersionByScope[scope] ?: 0,
             policy.version,
@@ -439,7 +482,7 @@ object Crumb {
     fun markWorkspacePolicyUnavailable() = synchronized(lock) {
         val activeConfiguration = configuration ?: error("Crumb.start must be called first")
         if (activeConfiguration.workspacePolicy.url != null &&
-            workspacePolicy?.isValidAt(System.currentTimeMillis()) != true
+            workspacePolicy?.isValidAt(clock()) != true
         ) {
             workspacePolicy = null
             policyStatus = CrumbPolicyStatus.UNAVAILABLE
@@ -496,6 +539,7 @@ object Crumb {
         workspacePolicy = null
         highestWorkspacePolicyVersionByScope.clear()
         policyStatus = CrumbPolicyStatus.NOT_FETCHED
+        clock = System::currentTimeMillis
     }
 
     private fun validate(configuration: CrumbConfiguration) {
@@ -575,19 +619,29 @@ object Crumb {
     private fun String.hasPrintableLength(maximum: Int): Boolean =
         isNotBlank() && length <= maximum && none { it.isISOControl() }
 
+    /**
+     * Called with the lock held. The status follows the clock on every call;
+     * only the evaluation of that status is remembered.
+     */
     private fun effectiveSettings(configuration: CrumbConfiguration): CrumbEffectivePolicy {
-        val now = System.currentTimeMillis()
+        val now = clock()
+        val policyIsValid = workspacePolicy?.isValidAt(now) == true
         val status = when {
             configuration.workspacePolicy.url == null -> CrumbPolicyStatus.NOT_CONFIGURED
-            workspacePolicy?.isValidAt(now) == true -> policyStatus
+            policyIsValid -> policyStatus
             workspacePolicy != null -> CrumbPolicyStatus.EXPIRED
             else -> policyStatus
         }
-        return CrumbPolicyEvaluator.effective(
+        evaluatedPolicy?.let {
+            if (it.status == status && it.policyIsValid == policyIsValid) return it.settings
+        }
+        val settings = CrumbPolicyEvaluator.effective(
             configuration = configuration,
-            workspacePolicy = workspacePolicy?.takeIf { it.isValidAt(now) },
+            workspacePolicy = workspacePolicy?.takeIf { policyIsValid },
             status = status,
             nowMillis = now,
         )
+        evaluatedPolicy = EvaluatedPolicy(status, policyIsValid, settings)
+        return settings
     }
 }

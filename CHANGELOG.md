@@ -41,6 +41,14 @@ Semantic Versioning while the public API is released.
   next step pointing to the project's Integrations page; setup writes no
   tracker choice or credential locally.
 
+### Fixed
+
+- iOS and Android: the SDK sanitized the whole custom context again each time it
+  read its settings, which happens on every display frame with rendering
+  diagnostics on and on every React Native log entry. The result is now kept
+  until the workspace policy, its status or its validity changes. Policy expiry
+  is still checked on every read.
+
 ## [0.0.1-rc.8] - Candidate
 
 See the [rc.8 release notes](docs/releases/0.0.1-rc.8.md). Publication and final
