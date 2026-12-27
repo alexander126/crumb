@@ -53,9 +53,9 @@
     "prepare:ios": "node scripts/prepare-ios.mjs",
     "prepack": "yarn prepare:ios",
     "test:packaging": "node --test test/packaging/*.test.cjs",
-    "test:android-release": "node --test test/android-release-retention/*.test.mjs && node scripts/verify-android-release-retention.mjs",
-    "pack:check:ios": "node scripts/verify-pack.mjs --ios",
-    "pack:check:expo": "node scripts/verify-expo-consumer.mjs"
+    "test:android-release": "node ../../scripts/heavy-build.mjs 'node --test test/android-release-retention/*.test.mjs && node scripts/verify-android-release-retention.mjs'",
+    "pack:check:ios": "node ../../scripts/heavy-build.mjs 'node scripts/verify-pack.mjs --ios'",
+    "pack:check:expo": "node ../../scripts/heavy-build.mjs 'node scripts/verify-expo-consumer.mjs'"
   },
   "keywords": [
     "react-native",
