@@ -60,13 +60,13 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: node scripts/ci-tested-tree.mjs check native-ci "${BEFORE}"
 
-  # Together, native-tests and release-gate run everything in `npm run release:check`.
-  # They share no build output, so they run side by side.
-  native-tests:
+  # Together, android-tests and release-gate run everything in `npm run release:check`.
+  # The Android half needs no macOS runner. Those are scarce and can queue for minutes.
+  android-tests:
     needs: tested-tree
     # Anything but an explicit "true", including a failed lookup, runs the job.
     if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' }}
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
@@ -85,8 +85,12 @@ jobs:
       - name: Install Android SDK 36
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - run: npm ci
-      - name: Check contracts, versions, native tests, and quality boundaries
-        run: npm run contracts:check && npm run version:check && npm run test:versioning && npm run quality:verify
+      - name: Run the Android tests
+        run: npm run test:android
+      - name: Check quality boundaries on the release libraries
+        run: |
+          ./packages/android/gradlew -p packages/android :crumb-core:assembleRelease :crumb-ui:assembleRelease :crumb-react-native:assembleRelease
+          node scripts/verify-quality-boundaries.mjs
 
   release-gate:
     needs: tested-tree
@@ -111,8 +115,8 @@ jobs:
       - name: Install Android SDK 36
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - run: npm ci
-      - name: Check native distribution
-        run: npm run distribution:verify
+      - name: Check contracts, versions, iOS tests, and native distribution
+        run: npm run contracts:check && npm run version:check && npm run test:versioning && npm run test:ios && npm run distribution:verify
       - name: Build and verify release artifacts
         run: npm run release:prepare && npm run release:verify
       - uses: actions/upload-artifact@v6
@@ -123,7 +127,7 @@ jobs:
           retention-days: 14
 
   record-tested-tree:
-    needs: [native-tests, release-gate]
+    needs: [android-tests, release-gate]
     # A platform job skipped as unaffected is fine; a failed or cancelled one is not.
     if: ${{ github.event_name == 'pull_request' && !cancelled() && !failure() }}
     runs-on: ubuntu-latest
