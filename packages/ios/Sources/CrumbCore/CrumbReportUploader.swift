@@ -61,6 +61,9 @@ package actor CrumbReportUploadWorker {
     private let transport: any CrumbUploadTransport
     private var terminalReportIDs: Set<String> = []
 
+    /// Bounds what a server that rejects every report costs in one pass.
+    private static let maximumConsecutiveReportFailures = 3
+
     package init(
         queue: CrumbReportQueue = .shared,
         settings: CrumbUploadSettings,
@@ -80,6 +83,7 @@ package actor CrumbReportUploadWorker {
         var uploadedReportCount = 0
         var shouldRetry = false
         var wasCancelled = false
+        var consecutiveReportFailures = 0
         let owner = CrumbQueueOwnerFingerprint.make(
             projectKey: settings.projectKey,
             ingestionURL: settings.ingestionURL
@@ -89,7 +93,12 @@ package actor CrumbReportUploadWorker {
             try await queue.recoverInterruptedUploads(ownedBy: owner)
             let reports = try await queue.reports(ownedBy: owner)
             terminalReportIDs.formIntersection(reports.lazy.filter { $0.state == .failed }.map(\.reportID))
-            for report in reports {
+            // Fewest attempts first, oldest first among equals, so reports that
+            // keep failing cannot hold back the ones behind them.
+            let ordered = reports.sorted {
+                ($0.attemptCount, $0.submittedAt) < ($1.attemptCount, $1.submittedAt)
+            }
+            for report in ordered {
                 guard !terminalReportIDs.contains(report.reportID) else { continue }
                 do {
                     try Task.checkCancellation()
@@ -99,6 +108,7 @@ package actor CrumbReportUploadWorker {
                     try Task.checkCancellation()
                     try await queue.remove(reportID: report.reportID)
                     uploadedReportCount += 1
+                    consecutiveReportFailures = 0
                 } catch is CancellationError {
                     try? await queue.markPending(reportID: report.reportID)
                     wasCancelled = true
@@ -107,6 +117,11 @@ package actor CrumbReportUploadWorker {
                     try? await queue.markFailed(reportID: report.reportID, reason: failure.reason)
                     if failure.retryable {
                         shouldRetry = true
+                        consecutiveReportFailures += 1
+                        if failure.isReportScoped,
+                           consecutiveReportFailures < Self.maximumConsecutiveReportFailures {
+                            continue
+                        }
                         break
                     }
                     terminalReportIDs.insert(report.reportID)
@@ -300,9 +315,12 @@ package actor CrumbReportUploadWorker {
         let retryable = statusCode == 408 || statusCode == 425 || statusCode == 429
             || (500...599).contains(statusCode)
             || (operation == "artifact" && statusCode == 403)
+        // 408, 425, 429 and 503 describe the server or this client, not the report.
+        let isReportScoped = retryable && ![408, 425, 429, 503].contains(statusCode)
         return CrumbUploadFailure(
             reason: "\(operation).http_\(statusCode)",
-            retryable: retryable
+            retryable: retryable,
+            isReportScoped: isReportScoped
         )
     }
 
@@ -340,4 +358,6 @@ package actor CrumbReportUploadWorker {
 struct CrumbUploadFailure: Error, Sendable {
     let reason: String
     let retryable: Bool
+    /// A retryable failure that says nothing about the other queued reports.
+    var isReportScoped = false
 }

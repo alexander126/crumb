@@ -41,6 +41,14 @@ Semantic Versioning while the public API is released.
   next step pointing to the project's Integrations page; setup writes no
   tracker choice or credential locally.
 
+### Fixed
+
+- A queued report that keeps failing to upload no longer holds back the reports
+  queued after it. An upload pass now skips a report that the server rejects
+  with a retryable error, stops after three such failures in a row, and starts
+  with the reports that have been attempted least. Delivery is therefore no
+  longer strictly oldest first after a failure.
+
 ## [0.0.1-rc.8] - Candidate
 
 See the [rc.8 release notes](docs/releases/0.0.1-rc.8.md). Publication and final

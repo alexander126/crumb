@@ -8,7 +8,8 @@ submission transaction or its success UI.
 
 ## Delivery lifecycle
 
-For each oldest queued report, both native SDKs:
+A pass takes the queued reports with the fewest stored attempts first, and the
+oldest first among equals. For each report, both native SDKs:
 
 1. recover interrupted `uploading` work and mark the report `uploading`;
 2. send `POST /sdk/v1/reports/init` with the complete envelope and
@@ -38,6 +39,12 @@ accepted.
 
 - Network errors, HTTP 408/425/429, 5xx responses, and an expired artifact
   target (`403`) are retryable.
+- A network error or HTTP 408/425/429/503 is about the connection or the server
+  and ends the pass. Any other retryable failure is about that report: it stays
+  `failed` for the next pass and the current pass goes on to the next report.
+  Three such failures without a delivery in between end the pass, so a server
+  that rejects everything is not sent the whole queue. Because each attempt is
+  counted in the durable record, the next pass starts with other reports.
 - A response body above the 1 MiB read ceiling is refused while it is being
   received and is terminal, not a network error: the ceiling is a property of
   the endpoint, so resending would repeat it on every pass. It is stored as

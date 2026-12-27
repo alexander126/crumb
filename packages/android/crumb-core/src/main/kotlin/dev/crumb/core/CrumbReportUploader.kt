@@ -70,12 +70,15 @@ class CrumbReportUploadWorker internal constructor(
         var uploadedReportCount = 0
         var shouldRetry = false
         var wasCancelled = false
+        var consecutiveReportFailures = 0
 
         try {
             queue.recoverInterruptedUploads(owner)
             val reports = queue.ownedReports(owner)
             terminalReportIds.retainAll(reports.filter { it.state == CrumbQueuedReportState.FAILED }.map { it.reportId }.toSet())
-            for (report in reports) {
+            // Fewest attempts first, oldest first among equals (the sort is stable),
+            // so reports that keep failing cannot hold back the ones behind them.
+            for (report in reports.sortedBy { it.attemptCount }) {
                 if (report.reportId in terminalReportIds) continue
                 try {
                     checkCancellation()
@@ -85,6 +88,7 @@ class CrumbReportUploadWorker internal constructor(
                     checkCancellation()
                     queue.remove(report.reportId)
                     uploadedReportCount += 1
+                    consecutiveReportFailures = 0
                 } catch (_: CancellationException) {
                     runCatching { queue.markPending(report.reportId) }
                     wasCancelled = true
@@ -93,6 +97,12 @@ class CrumbReportUploadWorker internal constructor(
                     runCatching { queue.markFailed(report.reportId, failure.reason) }
                     if (failure.retryable) {
                         shouldRetry = true
+                        consecutiveReportFailures += 1
+                        if (failure.isReportScoped &&
+                            consecutiveReportFailures < MAXIMUM_CONSECUTIVE_REPORT_FAILURES
+                        ) {
+                            continue
+                        }
                         break
                     }
                     terminalReportIds.add(report.reportId)
@@ -292,7 +302,9 @@ class CrumbReportUploadWorker internal constructor(
     private fun httpFailure(operation: String, statusCode: Int): CrumbUploadFailure {
         val retryable = statusCode in setOf(408, 425, 429) || statusCode in 500..599 ||
             (operation == "artifact" && statusCode == 403)
-        return CrumbUploadFailure("$operation.http_$statusCode", retryable)
+        // 408, 425, 429 and 503 describe the server or this client, not the report.
+        val isReportScoped = retryable && statusCode !in setOf(408, 425, 429, 503)
+        return CrumbUploadFailure("$operation.http_$statusCode", retryable, isReportScoped)
     }
 
     private fun checkCancellation() {
@@ -300,6 +312,9 @@ class CrumbReportUploadWorker internal constructor(
     }
 
     companion object {
+        /** Bounds what a server that rejects every report costs in one pass. */
+        private const val MAXIMUM_CONSECUTIVE_REPORT_FAILURES = 3
+
         private val EMPTY_OPERATION_BODY = "{}".toByteArray()
 
         private const val HEADER_CHARACTERS =
@@ -391,4 +406,6 @@ private class InitializationArtifact(
 private class CrumbUploadFailure(
     val reason: String,
     val retryable: Boolean,
+    /** A retryable failure that says nothing about the other queued reports. */
+    val isReportScoped: Boolean = false,
 ) : IllegalStateException(reason)
