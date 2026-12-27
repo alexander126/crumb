@@ -25,35 +25,21 @@ package struct CrumbUploadSettings: Equatable, Sendable {
 final class CrumbRuntime: @unchecked Sendable {
     static let shared = CrumbRuntime()
 
-    private struct EvaluatedPolicy {
-        let status: CrumbPolicyStatus
-        let policyIsValid: Bool
-        let settings: CrumbEffectivePolicy
-    }
-
     private let lock = NSLock()
-    private let now: @Sendable () -> Date
-    // Evaluating a policy sanitizes the whole custom context, and callers ask
-    // for the settings on every display frame and every log entry. The result
-    // depends on these two inputs, on the status and on whether the policy is
-    // valid at this moment. Assigning an input drops the result here, so no
-    // assignment can leave a stale one; `effectiveSettings` checks the rest.
-    private var evaluatedPolicy: EvaluatedPolicy?
     private var configuration: CrumbConfiguration? {
-        didSet { evaluatedPolicy = nil }
+        didSet { sanitizedContext = nil }
     }
-    private var workspacePolicy: CrumbWorkspacePolicy? {
-        didSet { evaluatedPolicy = nil }
-    }
+    // The host's context values after sanitization, which is the slow part of
+    // reading the settings. They depend on the configuration alone. Which of
+    // them a report may carry is decided again on every read.
+    private var sanitizedContext: [String: String]?
     private var screenContext: CrumbScreenContext?
+    private var workspacePolicy: CrumbWorkspacePolicy?
     private var highestWorkspacePolicyVersionByScope: [String: Int] = [:]
     private var policyStatus: CrumbPolicyStatus = .notFetched
     private var stackProvider: CrumbNativeStackProvider?
 
-    /// Everything but the tests uses `shared` and the system clock.
-    init(now: @escaping @Sendable () -> Date = { Date() }) {
-        self.now = now
-    }
+    init() {}
 
     func start(_ configuration: CrumbConfiguration) throws {
         try Self.validate(configuration)
@@ -146,7 +132,7 @@ final class CrumbRuntime: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard configuration?.workspacePolicy.url != nil else { return }
-        policyStatus = workspacePolicy?.isValid(at: now()) == true ? .cached : .fetching
+        policyStatus = workspacePolicy?.isValid(at: Date()) == true ? .cached : .fetching
     }
 
     @discardableResult
@@ -155,7 +141,7 @@ final class CrumbRuntime: @unchecked Sendable {
         defer { lock.unlock() }
         guard let configuration,
               configuration.workspacePolicy.url != nil,
-              policy.isValid(at: now()) else {
+              policy.isValid(at: Date()) else {
             return false
         }
         let scope = Self.workspacePolicyScopeKey(for: configuration)
@@ -175,7 +161,7 @@ final class CrumbRuntime: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard configuration?.workspacePolicy.url != nil else { return }
-        if workspacePolicy?.isValid(at: now()) != true {
+        if workspacePolicy?.isValid(at: Date()) != true {
             workspacePolicy = nil
             policyStatus = .unavailable
         }
@@ -306,38 +292,37 @@ final class CrumbRuntime: @unchecked Sendable {
         }
     }
 
-    /// Called with the lock held. The status follows the clock on every call;
-    /// only the evaluation of that status is remembered.
-    private func effectiveSettings(for configuration: CrumbConfiguration) -> CrumbEffectivePolicy {
-        let now = now()
-        let policyIsValid = workspacePolicy?.isValid(at: now) == true
+    private func effectiveSettings(
+        for configuration: CrumbConfiguration,
+        now: Date = Date()
+    ) -> CrumbEffectivePolicy {
         let status: CrumbPolicyStatus
         if configuration.workspacePolicy.url == nil {
             status = .notConfigured
-        } else if policyIsValid, policyStatus == .fresh || policyStatus == .cached {
+        } else if let workspacePolicy,
+                  workspacePolicy.isValid(at: now),
+                  policyStatus == .fresh || policyStatus == .cached {
             status = policyStatus
         } else if workspacePolicy.map({ $0.expiresAt <= now }) == true {
             status = .expired
         } else {
             status = policyStatus
         }
-        if let evaluatedPolicy,
-           evaluatedPolicy.status == status,
-           evaluatedPolicy.policyIsValid == policyIsValid {
-            return evaluatedPolicy.settings
-        }
-        let settings = CrumbPolicyEvaluator.effective(
+        return CrumbPolicyEvaluator.effective(
             for: configuration,
             workspacePolicy: workspacePolicy,
             status: status,
-            now: now
+            now: now,
+            contextValue: { sanitizedContextValues(for: configuration)[$0] }
         )
-        evaluatedPolicy = EvaluatedPolicy(
-            status: status,
-            policyIsValid: policyIsValid,
-            settings: settings
-        )
-        return settings
+    }
+
+    /// Called with the lock held, and only once context may be reported.
+    private func sanitizedContextValues(for configuration: CrumbConfiguration) -> [String: String] {
+        if let sanitizedContext { return sanitizedContext }
+        let values = CrumbCustomContextSanitizer.sanitizedValues(configuration.customContext)
+        sanitizedContext = values
+        return values
     }
 
     private static func validHTTPURL(_ url: URL) -> Bool {

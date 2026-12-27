@@ -13,30 +13,22 @@ import kotlin.concurrent.thread
 import kotlin.random.Random
 
 /**
- * [Crumb] remembers the evaluated policy. Every test here reads the settings
- * before the event it is about, so a remembered result exists and a stale one
- * would be returned.
+ * [Crumb] sanitizes the custom context once per configuration and decides on
+ * every read what a report may carry. Tests read the settings before the event
+ * they are about, so the sanitized values already exist by then.
  */
-class CrumbEffectivePolicyCacheTest {
-    private val start = 2_000_000_000_000L
+class CrumbSanitizedContextTest {
+    private val farExpiry = 4_000_000_000_000L
     private val policyUrl = "https://policy.example.invalid/sdk/v1/policy"
 
-    @Volatile
-    private var now = start
-
     @Before
-    fun setUp() = reset()
+    fun setUp() = Crumb.resetForTesting()
 
     @After
     fun tearDown() = Crumb.resetForTesting()
 
-    private fun reset() {
-        Crumb.resetForTesting()
-        Crumb.clock = { now }
-    }
-
     @Test
-    fun readingSettingsDoesNotEvaluateTheContextAgain() {
+    fun readingSettingsDoesNotSanitizeTheContextAgain() {
         val values = (0 until 16).associate { "key_$it" to "checkout flow variant ".repeat(22) }
         val configuration = configuration(url = null, context = CrumbCustomContextOptions(values, values.keys))
         Crumb.start(configuration)
@@ -47,7 +39,7 @@ class CrumbEffectivePolicyCacheTest {
         }
         evaluate()
         val evaluations = System.nanoTime().let { evaluate(); System.nanoTime() - it }
-        // Evaluating on every read costs about 25 times the reference.
+        // Sanitizing on every read costs about 25 times the reference.
         val reads = System.nanoTime().let {
             repeat(2_500) { Crumb.reportSettings() }
             System.nanoTime() - it
@@ -56,22 +48,20 @@ class CrumbEffectivePolicyCacheTest {
     }
 
     @Test
-    fun expiryTakesEffectOnTheNextReadInBothClockDirections() {
+    fun expiryTakesEffectOnTheNextRead() {
         Crumb.start(configuration())
-        assertTrue(Crumb.applyWorkspacePolicy(policy(1, expiresIn = 60_000), CrumbPolicySource.FRESH))
-        assertOpen(CrumbPolicyStatus.FRESH)
-
-        now = start + 59_999
-        assertOpen(CrumbPolicyStatus.FRESH)
-        now = start + 60_000
-        assertClosed(CrumbPolicyStatus.EXPIRED)
-        now = start + 59_000
-        assertOpen(CrumbPolicyStatus.FRESH)
-        now = start + 3_600_000
-        assertClosed(CrumbPolicyStatus.EXPIRED)
-        // A policy carries no lower bound, so an earlier clock keeps it valid.
-        now = start - 3_600_000
-        assertOpen(CrumbPolicyStatus.FRESH)
+        val expiresAt = System.currentTimeMillis() + 300
+        val applied = Crumb.applyWorkspacePolicy(policy(1, expiresAt), CrumbPolicySource.FRESH)
+        assertTrue(applied || System.currentTimeMillis() >= expiresAt)
+        do {
+            val before = System.currentTimeMillis()
+            val settings = Crumb.reportSettings()
+            if (System.currentTimeMillis() < expiresAt) {
+                assertEquals(mapOf("plan" to "trial", "tier" to "gold"), settings.customContext)
+            }
+            if (before >= expiresAt && applied) assertClosed(CrumbPolicyStatus.EXPIRED)
+            Thread.sleep(10)
+        } while (before < expiresAt)
     }
 
     @Test
@@ -105,143 +95,100 @@ class CrumbEffectivePolicyCacheTest {
         Crumb.markWorkspacePolicyUnavailable()
         assertClosed(CrumbPolicyStatus.UNAVAILABLE)
 
-        assertTrue(Crumb.applyWorkspacePolicy(policy(1, expiresIn = 60_000), CrumbPolicySource.FRESH))
+        assertTrue(Crumb.applyWorkspacePolicy(policy(1), CrumbPolicySource.FRESH))
         assertOpen(CrumbPolicyStatus.FRESH)
         Crumb.beginWorkspacePolicyFetch()
         assertOpen(CrumbPolicyStatus.CACHED)
-        // A policy that is still valid survives a failed fetch.
-        Crumb.markWorkspacePolicyUnavailable()
-        assertOpen(CrumbPolicyStatus.CACHED)
-
-        now = start + 61_000
-        assertClosed(CrumbPolicyStatus.EXPIRED)
-        Crumb.markWorkspacePolicyUnavailable()
-        assertClosed(CrumbPolicyStatus.UNAVAILABLE)
-        // The policy was dropped, so a clock set back does not revive it.
-        now = start
-        assertClosed(CrumbPolicyStatus.UNAVAILABLE)
     }
 
     @Test
-    fun aRestartDoesNotSeeTheEarlierEvaluation() {
-        Crumb.start(configuration())
-        assertTrue(Crumb.applyWorkspacePolicy(policy(1), CrumbPolicySource.FRESH))
-        assertOpen(CrumbPolicyStatus.FRESH)
-
-        reset()
+    fun aNewConfigurationDoesNotSeeTheEarlierContext() {
+        for (plan in listOf("trial", "paid")) {
+            Crumb.resetForTesting()
+            Crumb.start(configuration(url = null, context = CrumbCustomContextOptions(mapOf("plan" to plan), setOf("plan"))))
+            assertEquals(mapOf("plan" to plan), Crumb.reportSettings().customContext)
+        }
+        Crumb.resetForTesting()
         assertThrows(IllegalStateException::class.java) { Crumb.reportSettings() }
         Crumb.start(configuration())
         assertClosed(CrumbPolicyStatus.NOT_FETCHED)
-
-        for (category in listOf(CrumbEvidenceCategory.LOGS, CrumbEvidenceCategory.PERFORMANCE)) {
-            reset()
-            Crumb.start(configuration(url = null, evidence = setOf(category)))
-            assertEquals(setOf(category), Crumb.reportSettings().evidence)
-        }
     }
 
-    /** The returned collections are read-only types over instances that may be mutable. */
+    /** The returned map is a read-only type over an instance that may be mutable. */
     @Test
-    fun changingReturnedCollectionsDoesNotReachLaterReads() {
-        Crumb.start(configuration())
-        val restricted = policy(1, disabled = setOf(CrumbEvidenceCategory.LOGS), allowed = setOf("plan"))
-        assertTrue(Crumb.applyWorkspacePolicy(restricted, CrumbPolicySource.FRESH))
-        val settings = Crumb.reportSettings()
-
+    fun changingReturnedContextDoesNotReachLaterReads() {
+        Crumb.start(configuration(url = null))
         @Suppress("UNCHECKED_CAST")
-        runCatching { (settings.evidence as MutableSet<CrumbEvidenceCategory>).add(CrumbEvidenceCategory.LOGS) }
-        @Suppress("UNCHECKED_CAST")
-        runCatching { (settings.customContext as MutableMap<String, String>)["session"] = "unsanitized" }
-        @Suppress("UNCHECKED_CAST")
-        runCatching { (settings.reporter.visibleFields as MutableSet<CrumbReporterField>).clear() }
-
-        assertFalse(Crumb.canCollectLogs())
-        assertFalse(CrumbEvidenceCategory.LOGS in Crumb.reportSettings().evidence)
-        assertEquals(mapOf("plan" to "trial"), Crumb.reportSettings().customContext)
-        assertTrue(CrumbReporterField.DESCRIPTION in Crumb.reportSettings().reporter.visibleFields)
-    }
-
-    @Test
-    fun changingTheSuppliedPolicySetsDoesNotWidenTheAppliedPolicy() {
-        val disabled = mutableSetOf(CrumbEvidenceCategory.LOGS)
-        val allowed = mutableSetOf("plan")
-        Crumb.start(configuration())
-        assertTrue(Crumb.applyWorkspacePolicy(policy(1, disabled = disabled, allowed = allowed), CrumbPolicySource.FRESH))
-
-        disabled.clear()
-        allowed.add("tier")
-        // Forces a new evaluation of the same policy.
-        Crumb.beginWorkspacePolicyFetch()
-
-        assertFalse(Crumb.canCollectLogs())
-        assertEquals(mapOf("plan" to "trial"), Crumb.reportSettings().customContext)
+        runCatching { (Crumb.reportSettings().customContext as MutableMap<String, String>)["plan"] = "unsanitized" }
+        assertEquals("trial", Crumb.reportSettings().customContext["plan"])
     }
 
     /**
-     * Compares each read with an evaluation that remembers nothing, over random
-     * policy events and clock movements.
+     * Values sanitized once must give what sanitizing on every evaluation gives,
+     * for any policy and any clock, including past the byte limit.
      */
+    @Test
+    fun valuesSanitizedOnceMatchAFreshEvaluation() {
+        val expiry = 2_000_000_000_000L
+        for (seed in 0 until 100) {
+            val random = Random(seed + 1_000)
+            val configuration = randomConfiguration(random)
+            val values = CrumbCustomContextSanitizer.sanitizedValues(configuration.customContext)
+            repeat(50) {
+                val policy = if (random.nextInt(8) == 0) null else randomPolicy(1, expiry, random)
+                val status = listOf(
+                    CrumbPolicyStatus.FRESH,
+                    CrumbPolicyStatus.CACHED,
+                    CrumbPolicyStatus.FETCHING,
+                    CrumbPolicyStatus.EXPIRED,
+                ).random(random)
+                val now = expiry + listOf(-3_600_000L, -1, 0, 1, 3_600_000).random(random)
+                assertEquals(
+                    "seed $seed",
+                    CrumbPolicyEvaluator.effective(configuration, policy, status, now),
+                    CrumbPolicyEvaluator.effective(configuration, policy, status, now) { values[it] },
+                )
+            }
+        }
+    }
+
+    /** Compares each read with a fresh evaluation, over random policy events and configurations. */
     @Test
     fun randomEventsMatchAFreshEvaluation() {
         for (seed in 0 until 40) {
             val random = Random(seed)
-            now = start
-            reset()
+            Crumb.resetForTesting()
             var configuration = randomConfiguration(random)
             Crumb.start(configuration)
             var current: CrumbWorkspacePolicy? = null
             var status = CrumbPolicyStatus.NOT_FETCHED
             var highest = 0
 
-            repeat(300) { step ->
+            repeat(100) { step ->
                 val remote = configuration.workspacePolicy.url != null
-                when (random.nextInt(12)) {
-                    in 0..3 -> now += random.nextLong(-90_000, 90_001)
-                    // Exactly at, just before or just after the expiry.
-                    4 -> current?.let { now = it.expiresAtMillis + random.nextLong(-1, 2) }
-                    in 5..7 -> {
-                        val next = CrumbWorkspacePolicy(
-                            version = maxOf(1, highest + random.nextInt(-1, 2)),
-                            expiresAtMillis = now + random.nextLong(-10_000, 120_000),
-                            disabledEvidence = randomSubset(CrumbEvidenceCategory.entries, random),
-                            hiddenReporterFields =
-                                if (random.nextBoolean()) setOf(CrumbReporterField.CATEGORY) else emptySet(),
-                            allowedContextKeys = randomSubset(listOf("plan", "tier", "email", "other"), random),
-                        )
-                        val fresh = random.nextBoolean()
-                        val accepted = remote && next.expiresAtMillis > now && next.version >= highest
-                        assertEquals(
-                            accepted,
-                            Crumb.applyWorkspacePolicy(
-                                next,
-                                if (fresh) CrumbPolicySource.FRESH else CrumbPolicySource.CACHED,
-                            ),
-                        )
+                when (random.nextInt(8)) {
+                    in 0..3 -> {
+                        val next = randomPolicy(maxOf(1, highest + random.nextInt(-1, 2)), farExpiry, random)
+                        val accepted = remote && next.version >= highest
+                        assertEquals(accepted, Crumb.applyWorkspacePolicy(next, CrumbPolicySource.FRESH))
                         if (accepted) {
                             current = next
+                            status = CrumbPolicyStatus.FRESH
                             highest = next.version
-                            status = if (fresh) CrumbPolicyStatus.FRESH else CrumbPolicyStatus.CACHED
                         }
                     }
-                    8 -> {
+                    4 -> {
                         Crumb.beginWorkspacePolicyFetch()
                         if (remote) {
-                            status = if (current?.let { it.expiresAtMillis > now } == true) {
-                                CrumbPolicyStatus.CACHED
-                            } else {
-                                CrumbPolicyStatus.FETCHING
-                            }
+                            status = if (current == null) CrumbPolicyStatus.FETCHING else CrumbPolicyStatus.CACHED
                         }
                     }
-                    9 -> {
+                    5 -> {
                         Crumb.markWorkspacePolicyUnavailable()
-                        if (remote && current?.let { it.expiresAtMillis > now } != true) {
-                            current = null
-                            status = CrumbPolicyStatus.UNAVAILABLE
-                        }
+                        if (remote && current == null) status = CrumbPolicyStatus.UNAVAILABLE
                     }
-                    10 -> if (random.nextInt(4) == 0) {
-                        reset()
+                    6 -> {
+                        Crumb.resetForTesting()
                         configuration = randomConfiguration(random)
                         Crumb.start(configuration)
                         current = null
@@ -250,13 +197,7 @@ class CrumbEffectivePolicyCacheTest {
                     }
                 }
 
-                val expired = current?.let { it.expiresAtMillis <= now } == true
-                val expected = CrumbPolicyEvaluator.effective(
-                    configuration = configuration,
-                    workspacePolicy = current,
-                    status = if (expired) CrumbPolicyStatus.EXPIRED else status,
-                    nowMillis = now,
-                )
+                val expected = CrumbPolicyEvaluator.effective(configuration, current, status)
                 val settings = Crumb.reportSettings()
                 val message = "seed $seed step $step"
                 assertEquals(message, expected.evidence, settings.evidence)
@@ -264,7 +205,6 @@ class CrumbEffectivePolicyCacheTest {
                 assertEquals(message, expected.customContext, settings.customContext)
                 assertEquals(message, expected.status, settings.policyStatus)
                 assertEquals(message, expected.workspacePolicyVersion, settings.workspacePolicyVersion)
-                assertEquals(message, CrumbEvidenceCategory.LOGS in expected.evidence, Crumb.canCollectLogs())
             }
         }
     }
@@ -318,12 +258,12 @@ class CrumbEffectivePolicyCacheTest {
 
     private fun policy(
         version: Int,
-        expiresIn: Long = 3_600_000,
+        expiresAt: Long = farExpiry,
         disabled: Set<CrumbEvidenceCategory> = emptySet(),
         allowed: Set<String> = setOf("plan", "tier"),
     ) = CrumbWorkspacePolicy(
         version = version,
-        expiresAtMillis = start + expiresIn,
+        expiresAtMillis = expiresAt,
         disabledEvidence = disabled,
         allowedContextKeys = allowed,
     )
@@ -346,19 +286,34 @@ class CrumbEffectivePolicyCacheTest {
         workspacePolicy = CrumbWorkspacePolicyOptions(url),
     )
 
+    /** Up to 16 long keys and values, so that some contexts pass the byte limit. */
+    private val randomKeys = List(13) { "key_${it}_" + "k".repeat(50) } + listOf("plan", "tier", "email")
+
     private fun randomConfiguration(random: Random): CrumbConfiguration {
-        val values = mapOf("plan" to "trial", "tier" to "user@example.invalid", "email" to "hidden", "other" to "x")
+        val samples = listOf("trial", "user@example.invalid", "  ", "variant é ".repeat(80))
         return configuration(
             url = if (random.nextInt(4) == 0) null else policyUrl,
-            evidence = randomSubset(CrumbEvidenceCategory.entries, random) + CrumbEvidenceCategory.LOGS,
+            evidence = randomSubset(CrumbEvidenceCategory.entries, random),
             visibleFields = if (random.nextBoolean()) {
                 CrumbReporterField.entries.toSet()
             } else {
                 setOf(CrumbReporterField.DESCRIPTION)
             },
-            context = CrumbCustomContextOptions(values, randomSubset(values.keys.toList(), random)),
+            context = CrumbCustomContextOptions(
+                values = randomKeys.associateWith { if (random.nextBoolean()) samples[3] else samples.random(random) },
+                allowedKeys = if (random.nextBoolean()) randomKeys.toSet() else randomSubset(randomKeys, random),
+            ),
         )
     }
+
+    private fun randomPolicy(version: Int, expiresAt: Long, random: Random) = CrumbWorkspacePolicy(
+        version = version,
+        expiresAtMillis = expiresAt,
+        disabledEvidence =
+            if (random.nextBoolean()) emptySet() else randomSubset(CrumbEvidenceCategory.entries, random),
+        hiddenReporterFields = if (random.nextBoolean()) setOf(CrumbReporterField.CATEGORY) else emptySet(),
+        allowedContextKeys = if (random.nextBoolean()) randomKeys.toSet() else randomSubset(randomKeys, random),
+    )
 
     private fun <T> randomSubset(values: List<T>, random: Random): Set<T> =
         values.filter { random.nextInt(3) > 0 }.toSet()

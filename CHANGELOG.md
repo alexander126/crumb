@@ -45,9 +45,9 @@ Semantic Versioning while the public API is released.
 
 - iOS and Android: the SDK sanitized the whole custom context again each time it
   read its settings, which happens on every display frame with rendering
-  diagnostics on and on every React Native log entry. The result is now kept
-  until the workspace policy, its status or its validity changes. Policy expiry
-  is still checked on every read.
+  diagnostics on and on every React Native log entry. The context is now
+  sanitized once per configuration. The workspace policy is still evaluated on
+  every read.
 
 ## [0.0.1-rc.8] - Candidate
 

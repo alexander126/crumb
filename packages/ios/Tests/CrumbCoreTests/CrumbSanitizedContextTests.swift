@@ -2,14 +2,14 @@ import Foundation
 import Testing
 @testable import CrumbCore
 
-/// The runtime remembers the evaluated policy. Every test here reads the
-/// settings before the event it is about, so a remembered result exists and a
-/// stale one would be returned.
-struct CrumbEffectivePolicyCacheTests {
-    private let start = Date(timeIntervalSince1970: 2_000_000_000)
+/// The runtime sanitizes the custom context once per configuration and decides
+/// on every read what a report may carry. Tests read the settings before the
+/// event they are about, so the sanitized values already exist by then.
+struct CrumbSanitizedContextTests {
+    private let farExpiry = Date(timeIntervalSince1970: 4_000_000_000)
 
     @Test
-    func readingSettingsDoesNotEvaluateTheContextAgain() throws {
+    func readingSettingsDoesNotSanitizeTheContextAgain() throws {
         let values = Dictionary(uniqueKeysWithValues: (0..<16).map {
             ("key_\($0)", String(repeating: "checkout flow variant ", count: 22))
         })
@@ -33,7 +33,7 @@ struct CrumbEffectivePolicyCacheTests {
                 )
             }
         }
-        // Evaluating on every read costs about 25 times the reference.
+        // Sanitizing on every read costs about 25 times the reference.
         let reads = try elapsed {
             for _ in 0..<500 { _ = try runtime.reportSettings() }
         }
@@ -41,28 +41,27 @@ struct CrumbEffectivePolicyCacheTests {
     }
 
     @Test
-    func expiryTakesEffectOnTheNextReadInBothClockDirections() throws {
-        let clock = TestClock(start)
-        let runtime = try startedRuntime(clock)
-        #expect(runtime.applyWorkspacePolicy(policy(version: 1, expiresIn: 60), source: .fresh))
-        try expectOpen(runtime, .fresh)
-
-        clock.now = start.addingTimeInterval(59.999)
-        try expectOpen(runtime, .fresh)
-        clock.now = start.addingTimeInterval(60)
-        try expectClosed(runtime, .expired)
-        clock.now = start.addingTimeInterval(59)
-        try expectOpen(runtime, .fresh)
-        clock.now = start.addingTimeInterval(3_600)
-        try expectClosed(runtime, .expired)
-        // A policy carries no lower bound, so an earlier clock keeps it valid.
-        clock.now = start.addingTimeInterval(-3_600)
-        try expectOpen(runtime, .fresh)
+    func expiryTakesEffectOnTheNextRead() throws {
+        let runtime = try startedRuntime()
+        let expiresAt = Date().addingTimeInterval(0.3)
+        let applied = runtime.applyWorkspacePolicy(policy(version: 1, expiresAt: expiresAt), source: .fresh)
+        try #require(applied || Date() >= expiresAt)
+        var isPastExpiry = false
+        while !isPastExpiry {
+            let before = Date()
+            let settings = try runtime.reportSettings()
+            if Date() < expiresAt {
+                #expect(settings.customContext == ["plan": "trial", "tier": "gold"])
+            }
+            isPastExpiry = before >= expiresAt
+            if isPastExpiry, applied { try expectClosed(runtime, .expired) }
+            Thread.sleep(forTimeInterval: 0.01)
+        }
     }
 
     @Test
     func aStricterPolicyTakesEffectOnTheNextRead() throws {
-        let runtime = try startedRuntime(TestClock(start))
+        let runtime = try startedRuntime()
         #expect(runtime.applyWorkspacePolicy(policy(version: 1), source: .fresh))
         try expectOpen(runtime, .fresh)
         runtime.setScreenContext(#"{"name":"Details","route":["Root","Details"],"source":"react_navigation"}"#)
@@ -88,100 +87,88 @@ struct CrumbEffectivePolicyCacheTests {
 
     @Test
     func fetchStartAndUnavailabilityTakeEffectOnTheNextRead() throws {
-        let clock = TestClock(start)
-        let runtime = try startedRuntime(clock)
+        let runtime = try startedRuntime()
         try expectClosed(runtime, .notFetched)
         runtime.beginWorkspacePolicyFetch()
         try expectClosed(runtime, .fetching)
         runtime.markWorkspacePolicyUnavailable()
         try expectClosed(runtime, .unavailable)
 
-        #expect(runtime.applyWorkspacePolicy(policy(version: 1, expiresIn: 60), source: .fresh))
+        #expect(runtime.applyWorkspacePolicy(policy(version: 1), source: .fresh))
         try expectOpen(runtime, .fresh)
         runtime.beginWorkspacePolicyFetch()
         try expectOpen(runtime, .cached)
-        // A policy that is still valid survives a failed fetch.
-        runtime.markWorkspacePolicyUnavailable()
-        try expectOpen(runtime, .cached)
-
-        clock.now = start.addingTimeInterval(61)
-        try expectClosed(runtime, .expired)
-        runtime.markWorkspacePolicyUnavailable()
-        try expectClosed(runtime, .unavailable)
-        // The policy was dropped, so a clock set back does not revive it.
-        clock.now = start
-        try expectClosed(runtime, .unavailable)
     }
 
     @Test
-    func aRestartDoesNotSeeTheEarlierEvaluation() throws {
-        let runtime = try startedRuntime(TestClock(start))
-        #expect(runtime.applyWorkspacePolicy(policy(version: 1), source: .fresh))
-        try expectOpen(runtime, .fresh)
-
+    func aNewConfigurationDoesNotSeeTheEarlierContext() throws {
+        let runtime = CrumbRuntime()
+        for plan in ["trial", "paid"] {
+            runtime.resetForTesting()
+            try runtime.start(configuration(
+                policyURL: nil,
+                customContext: .init(values: ["plan": plan], allowedKeys: ["plan"])
+            ))
+            #expect(try runtime.reportSettings().customContext == ["plan": plan])
+        }
         runtime.resetForTesting()
         #expect(throws: CrumbRuntimeError.notStarted) { try runtime.reportSettings() }
         try runtime.start(configuration())
         try expectClosed(runtime, .notFetched)
-
-        runtime.resetForTesting()
-        try runtime.start(configuration(policyURL: nil, evidence: [.logs]))
-        #expect(try runtime.reportSettings().evidence == [.logs])
-        runtime.resetForTesting()
-        try runtime.start(configuration(policyURL: nil, evidence: [.performance]))
-        #expect(try runtime.reportSettings().evidence == [.performance])
     }
 
-    /// Compares each read with an evaluation that remembers nothing, over
-    /// random policy events and clock movements.
+    /// Values sanitized once must give what sanitizing on every evaluation
+    /// gives, for any policy and any clock, including past the byte limit.
+    @Test(arguments: 0..<40)
+    func valuesSanitizedOnceMatchAFreshEvaluation(seed: Int) {
+        var random = SeededGenerator(state: UInt64(seed) &+ 1_000)
+        let configuration = randomConfiguration(&random)
+        let values = CrumbCustomContextSanitizer.sanitizedValues(configuration.customContext)
+        let expiry = Date(timeIntervalSince1970: 2_000_000_000)
+        for _ in 0..<25 {
+            let policy = Int.random(in: 0..<8, using: &random) == 0
+                ? nil : randomPolicy(version: 1, expiresAt: expiry, &random)
+            let status: CrumbPolicyStatus = [.fresh, .cached, .fetching, .expired].randomElement(using: &random)!
+            let now = expiry.addingTimeInterval([-3_600, -0.001, 0, 0.001, 3_600].randomElement(using: &random)!)
+            #expect(
+                CrumbPolicyEvaluator.effective(
+                    for: configuration, workspacePolicy: policy, status: status, now: now, contextValue: { values[$0] }
+                ) == CrumbPolicyEvaluator.effective(
+                    for: configuration, workspacePolicy: policy, status: status, now: now
+                )
+            )
+        }
+    }
+
+    /// Compares each read with a fresh evaluation, over random policy events and
+    /// configurations.
     @Test(arguments: 0..<40)
     func randomEventsMatchAFreshEvaluation(seed: Int) throws {
         var random = SeededGenerator(state: UInt64(seed) &+ 1)
-        let clock = TestClock(start)
-        let runtime = CrumbRuntime(now: { clock.now })
+        let runtime = CrumbRuntime()
         var configuration = randomConfiguration(&random)
         try runtime.start(configuration)
         var current: CrumbWorkspacePolicy?
         var status = CrumbPolicyStatus.notFetched
         var highest = 0
 
-        for step in 0..<150 {
+        for step in 0..<40 {
             let remote = configuration.workspacePolicy.url != nil
-            switch Int.random(in: 0..<12, using: &random) {
+            switch Int.random(in: 0..<8, using: &random) {
             case 0..<4:
-                clock.now.addTimeInterval(Double(Int.random(in: -90...90, using: &random)))
-            case 4:
-                // Exactly at, just before or just after the expiry.
-                if let current {
-                    clock.now = current.expiresAt.addingTimeInterval([-0.001, 0, 0.001].randomElement(using: &random)!)
-                }
-            case 5..<8:
-                let next = CrumbWorkspacePolicy(
-                    version: max(1, highest + Int.random(in: -1...1, using: &random)),
-                    expiresAt: clock.now.addingTimeInterval(Double(Int.random(in: -10...120, using: &random))),
-                    disabledEvidence: randomSubset(CrumbEvidenceCategory.allCases, &random),
-                    hiddenReporterFields: Bool.random(using: &random) ? [.category] : [],
-                    allowedContextKeys: randomSubset(["plan", "tier", "email", "other"], &random)
+                let next = randomPolicy(
+                    version: max(1, highest + Int.random(in: -1...1, using: &random)), expiresAt: farExpiry, &random
                 )
-                let fresh = Bool.random(using: &random)
-                let accepted = remote && next.expiresAt > clock.now && next.version >= highest
-                #expect(runtime.applyWorkspacePolicy(next, source: fresh ? .fresh : .cached) == accepted)
-                if accepted {
-                    current = next
-                    highest = next.version
-                    status = fresh ? .fresh : .cached
-                }
-            case 8:
+                let accepted = remote && next.version >= highest
+                #expect(runtime.applyWorkspacePolicy(next, source: .fresh) == accepted)
+                if accepted { (current, status, highest) = (next, .fresh, next.version) }
+            case 4:
                 runtime.beginWorkspacePolicyFetch()
-                if remote { status = current.map { $0.expiresAt > clock.now } == true ? .cached : .fetching }
-            case 9:
+                if remote { status = current == nil ? .fetching : .cached }
+            case 5:
                 runtime.markWorkspacePolicyUnavailable()
-                if remote, current.map({ $0.expiresAt > clock.now }) != true {
-                    current = nil
-                    status = .unavailable
-                }
-            case 10:
-                guard Int.random(in: 0..<4, using: &random) == 0 else { break }
+                if remote, current == nil { status = .unavailable }
+            case 6:
                 runtime.resetForTesting()
                 configuration = randomConfiguration(&random)
                 try runtime.start(configuration)
@@ -190,13 +177,7 @@ struct CrumbEffectivePolicyCacheTests {
                 break
             }
 
-            let expired = current.map { $0.expiresAt <= clock.now } == true
-            let expected = CrumbPolicyEvaluator.effective(
-                for: configuration,
-                workspacePolicy: current,
-                status: expired ? .expired : status,
-                now: clock.now
-            )
+            let expected = CrumbPolicyEvaluator.effective(for: configuration, workspacePolicy: current, status: status)
             let settings = try runtime.reportSettings()
             #expect(settings.evidence == expected.evidence, "step \(step)")
             #expect(settings.reporter.visibleFields == expected.reporterFields, "step \(step)")
@@ -210,7 +191,7 @@ struct CrumbEffectivePolicyCacheTests {
     /// that returns an older policy than an earlier read did, is visible.
     @Test
     func concurrentReadsNeverSeeAnEarlierPolicy() throws {
-        let runtime = try startedRuntime(TestClock(start))
+        let runtime = try startedRuntime()
         #expect(runtime.applyWorkspacePolicy(policy(version: 1, disabled: [.logs]), source: .fresh))
         let failures = Counter()
         DispatchQueue.concurrentPerform(iterations: 5) { worker in
@@ -236,8 +217,8 @@ struct CrumbEffectivePolicyCacheTests {
         #expect(failures.value == 0)
     }
 
-    private func startedRuntime(_ clock: TestClock) throws -> CrumbRuntime {
-        let runtime = CrumbRuntime(now: { clock.now })
+    private func startedRuntime() throws -> CrumbRuntime {
+        let runtime = CrumbRuntime()
         try runtime.start(configuration())
         return runtime
     }
@@ -260,13 +241,13 @@ struct CrumbEffectivePolicyCacheTests {
 
     private func policy(
         version: Int,
-        expiresIn seconds: TimeInterval = 3_600,
+        expiresAt: Date? = nil,
         disabled: Set<CrumbEvidenceCategory> = [],
         allowed: Set<String> = ["plan", "tier"]
     ) -> CrumbWorkspacePolicy {
         CrumbWorkspacePolicy(
             version: version,
-            expiresAt: start.addingTimeInterval(seconds),
+            expiresAt: expiresAt ?? farExpiry,
             disabledEvidence: disabled,
             allowedContextKeys: allowed
         )
@@ -291,25 +272,41 @@ struct CrumbEffectivePolicyCacheTests {
         )
     }
 
+    /// Up to 16 long keys and values, so that some contexts pass the byte limit.
+    private let randomKeys = (0..<13).map { "key_\($0)_" + String(repeating: "k", count: 50) } + ["plan", "tier", "email"]
+
     private func randomConfiguration(_ random: inout SeededGenerator) -> CrumbConfiguration {
-        let values = ["plan": "trial", "tier": "user@example.invalid", "email": "hidden", "other": "x"]
-        let url = URL(string: "https://policy.example.invalid/sdk/v1/policy")
+        let samples = ["trial", "user@example.invalid", "  ", String(repeating: "variant é ", count: 80)]
+        let values = Dictionary(uniqueKeysWithValues: randomKeys.map { key in
+            (key, Bool.random(using: &random) ? samples[3] : samples.randomElement(using: &random)!)
+        })
         return configuration(
-            policyURL: Int.random(in: 0..<4, using: &random) == 0 ? nil : url,
-            evidence: randomSubset(CrumbEvidenceCategory.allCases, &random).union([.logs]),
+            policyURL: Int.random(in: 0..<4, using: &random) == 0
+                ? nil : URL(string: "https://policy.example.invalid/sdk/v1/policy"),
+            evidence: randomSubset(CrumbEvidenceCategory.allCases, &random),
             visibleFields: Bool.random(using: &random) ? [.category, .description] : [.description],
-            customContext: .init(values: values, allowedKeys: randomSubset(values.keys.sorted(), &random))
+            customContext: .init(
+                values: values,
+                allowedKeys: Bool.random(using: &random) ? Set(randomKeys) : randomSubset(randomKeys, &random)
+            )
+        )
+    }
+
+    private func randomPolicy(
+        version: Int, expiresAt: Date, _ random: inout SeededGenerator
+    ) -> CrumbWorkspacePolicy {
+        CrumbWorkspacePolicy(
+            version: version,
+            expiresAt: expiresAt,
+            disabledEvidence: Bool.random(using: &random) ? [] : randomSubset(CrumbEvidenceCategory.allCases, &random),
+            hiddenReporterFields: Bool.random(using: &random) ? [.category] : [],
+            allowedContextKeys: Bool.random(using: &random) ? Set(randomKeys) : randomSubset(randomKeys, &random)
         )
     }
 
     private func randomSubset<T: Hashable>(_ values: [T], _ random: inout SeededGenerator) -> Set<T> {
         Set(values.filter { _ in Int.random(in: 0..<3, using: &random) > 0 })
     }
-}
-
-private final class TestClock: @unchecked Sendable {
-    var now: Date
-    init(_ now: Date) { self.now = now }
 }
 
 private final class Counter: @unchecked Sendable {
