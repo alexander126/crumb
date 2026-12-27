@@ -41,6 +41,15 @@ Semantic Versioning while the public API is released.
   next step pointing to the project's Integrations page; setup writes no
   tracker choice or credential locally.
 
+### Fixed
+
+- Android: moving between Activities no longer restarts an upload. Every change
+  of Activity, and every rotation that recreates one, was treated as leaving the
+  application: it cancelled the upload in progress, which then began again from
+  the first byte, and it sent every permanently rejected report again. Delivery
+  now stops when the last started Activity stops, so it also continues while the
+  application is visible behind a permission prompt or in picture-in-picture.
+
 ## [0.0.1-rc.8] - Candidate
 
 See the [rc.8 release notes](docs/releases/0.0.1-rc.8.md). Publication and final

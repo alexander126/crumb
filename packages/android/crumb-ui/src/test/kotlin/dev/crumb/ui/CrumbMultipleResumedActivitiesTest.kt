@@ -53,8 +53,8 @@ class CrumbMultipleResumedActivitiesTest {
         CrumbReporter.install(first.get().application, first.get())
         val second = Robolectric.buildActivity(Activity::class.java).setup()
 
-        first.pause()
-        second.pause()
+        first.pause().stop()
+        second.pause().stop()
 
         assertFalse(CrumbUploadCoordinator.isDeliveryActive)
     }
@@ -78,7 +78,7 @@ class CrumbMultipleResumedActivitiesTest {
         startCrumb()
         CrumbReporter.install(first.get().application, first.get())
 
-        first.pause()
+        first.pause().stop()
         first.destroy()
 
         assertFalse(CrumbUploadCoordinator.isDeliveryActive)
