@@ -69,6 +69,14 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
+          # The example's Gradle project is generated, so its inputs are the
+          # lockfile that selects Expo and React Native plus the native SDK build.
+          cache-dependency-path: |
+            packages/react-native/yarn.lock
+            packages/react-native/android/build.gradle
+            packages/android/**/*.gradle
+            packages/android/gradle/wrapper/gradle-wrapper.properties
       - uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
