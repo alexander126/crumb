@@ -114,10 +114,13 @@ package enum CrumbLogSanitizer {
     struct Replacement: Sendable {
         let expression: NSRegularExpression
         let template: String
+        /// A UTF-16 code unit every match contains, so text without it can skip the expression.
+        let required: UInt16?
 
-        init(_ pattern: String, _ template: String) {
+        init(_ pattern: String, _ template: String, required: UInt16? = nil) {
             expression = try! NSRegularExpression(pattern: pattern)
             self.template = template
+            self.required = required
         }
     }
 
@@ -157,7 +160,8 @@ package enum CrumbLogSanitizer {
             // stack for every character, and past its limit NSRegularExpression silently leaves the rest unredacted.
             Replacement(
                 #"(?i)(?:\G|(?<![A-Z0-9._%+-]))((?>[A-Z0-9._%+-]*?\b))[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z][A-Z]+\b"#,
-                "$1[REDACTED_EMAIL]"
+                "$1[REDACTED_EMAIL]",
+                required: 0x40 // "@"
             ),
             Replacement(#"\b(?:\d[ -]*?){13,19}\b"#, "[REDACTED_NUMBER]"),
             Replacement(#"([?&][A-Za-z0-9._~-]+)=([^&#\s]*)"#, "$1=[REDACTED]")
@@ -179,7 +183,9 @@ package enum CrumbLogSanitizer {
     }
 
     private static func replace(_ replacement: Replacement, in value: String) -> String {
-        replacement.expression.stringByReplacingMatches(
+        // Compares code units, as the expression does: a `Character` search would miss a combined "@".
+        if let required = replacement.required, !value.utf16.contains(required) { return value }
+        return replacement.expression.stringByReplacingMatches(
             in: value,
             range: NSRange(location: 0, length: value.utf16.count),
             withTemplate: replacement.template
