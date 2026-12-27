@@ -2,8 +2,36 @@ name: Native SDK checks
 
 on:
   pull_request:
+    paths: &gate-inputs
+      # Every input the release gate reads. Keep this in step with the scripts that
+      # `release:check`, `release:prepare` and `release:verify` run: a file that a
+      # script starts to read must be listed here, or its changes skip the gate.
+      - "packages/android/**"
+      - "packages/ios/**"
+      - "packages/react-native/CrumbReactNative.podspec"
+      - "packages/react-native/ios/**"
+      - "packages/react-native/ios-tests/**"
+      - "packages/react-native/package.json"
+      - "packages/react-native/scripts/PLCrashReporter.podspec"
+      - "packages/react-native/scripts/prepare-ios.mjs"
+      - "packages/source-maps/package.json"
+      - "packages/source-maps/package-lock.json"
+      - "distribution/**"
+      - "schemas/**"
+      - "scripts/**"
+      - "CrumbSDK*.podspec"
+      - "Package.swift"
+      - "package.json"
+      - "package-lock.json"
+      - "VERSION"
+      - "LICENSE"
+      - "PRIVACY.md"
+      - "CHANGELOG.md"
+      - ".github/workflows/native-ci.yml"
+      - ".github/workflows/react-native-npm-publish.yml"
   push:
     branches: [main]
+    paths: *gate-inputs
 
 permissions:
   contents: read
