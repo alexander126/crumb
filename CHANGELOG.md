@@ -41,6 +41,14 @@ Semantic Versioning while the public API is released.
   next step pointing to the project's Integrations page; setup writes no
   tracker choice or credential locally.
 
+### Fixed
+
+- React Native: with `diagnostics.javascriptCrashCapture` enabled, recording a
+  JavaScript failure could block the JavaScript thread for seconds when the
+  stack, the message, or buffered logs were longer than their capture limits.
+  Truncation now takes time proportional to the text. Captured records are
+  unchanged.
+
 ## [0.0.1-rc.8] - Candidate
 
 See the [rc.8 release notes](docs/releases/0.0.1-rc.8.md). Publication and final
