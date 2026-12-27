@@ -41,6 +41,14 @@ Semantic Versioning while the public API is released.
   next step pointing to the project's Integrations page; setup writes no
   tracker choice or credential locally.
 
+### Fixed
+
+- Android: a screenshot of a photo-like screen could take about a second to
+  encode, and the reporter could not send until it finished. Opaque screenshots
+  now use a faster lossless PNG encoder. The pixels, dimensions, byte limit and
+  masking are unchanged. These files are RGB instead of RGBA, and their size can
+  differ slightly.
+
 ## [0.0.1-rc.8] - Candidate
 
 See the [rc.8 release notes](docs/releases/0.0.1-rc.8.md). Publication and final
