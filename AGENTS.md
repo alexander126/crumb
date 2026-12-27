@@ -100,11 +100,13 @@ workflows map to these commands:
 
 The root `npm test` command runs the contract check and both native unit-test
 suites. The native CI workflow also runs the release gate and release artifact
-verification on every pull request. React Native package and consumer-example
-workflows are path-filtered; run them when their paths or workflow inputs are
-changed. Physical-device and hosted compatibility checks are acceptance-driven
-and must use the documented quality matrix, synthetic data, and private local
-evidence handling.
+verification on every pull request that changes an input of the gate. The
+native, React Native package, and consumer-example workflows are
+path-filtered; run them when their paths or workflow inputs are changed. When a
+gate script starts to read a new file, add that file to the path filter in
+`.github/workflows/native-ci.yml`. Physical-device and hosted compatibility
+checks are acceptance-driven and must use the documented quality matrix,
+synthetic data, and private local evidence handling.
 
 ## Shared resources and release locks
 
