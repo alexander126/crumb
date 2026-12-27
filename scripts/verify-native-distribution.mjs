@@ -233,10 +233,11 @@ try {
   run(process.execPath, [join(root, "scripts/sync-sdk-version.mjs"), "--check"]);
   verifyPackageMetadata();
 
+  // Reuses the release outputs `quality:verify` just built from the same inputs.
+  // `prepare-release.mjs` still rebuilds the artifacts that ship from scratch.
   run(join(root, "packages/android/gradlew"), [
     "-p",
     join(root, "packages/android"),
-    "--rerun-tasks",
     `-PcrumbRepository=${mavenRepository}`,
     ":crumb-core:publishReleasePublicationToStagingRepository",
     ":crumb-ui:publishReleasePublicationToStagingRepository",
