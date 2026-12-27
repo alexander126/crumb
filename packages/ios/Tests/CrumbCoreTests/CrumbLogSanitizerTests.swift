@@ -169,6 +169,71 @@ struct CrumbLogSanitizerTests {
         }
     }
 
+    @Test(arguments: [
+        ("person@example.test", "[REDACTED_EMAIL]"),
+        ("to=<first.last+tag@mail.example.test>,", "to=<[REDACTED_EMAIL]>,"),
+        ("..person@example.test", "..[REDACTED_EMAIL]"),
+        ("a@b.co-x@y.com", "[REDACTED_EMAIL][REDACTED_EMAIL]"),
+        ("a@b.co-@y.com", "[REDACTED_EMAIL][REDACTED_EMAIL]"),
+        ("-@b.co-x@y.com", "-@[REDACTED_EMAIL]"),
+        ("..@b.co@c.co", "..@[REDACTED_EMAIL]"),
+        ("a@b.co@c.co", "[REDACTED_EMAIL]@c.co"),
+        ("a@b@c.co", "a@[REDACTED_EMAIL]"),
+        ("a@b.c d@e", "a@b.c d@e")
+    ])
+    func redactsTheSameCharactersAroundEveryEmailAddress(raw: String, expected: String) {
+        #expect(CrumbLogSanitizer.sanitize(raw) == expected)
+    }
+
+    @Test
+    func redactsExactlyWhatTheBacktrackingEmailRuleRedacted() throws {
+        let backtracking = try NSRegularExpression(pattern: #"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"#)
+        var generator = SeededGenerator(state: 0xE3A1)
+        let alphabets = ["abZ1.@-_%+ /,", "aB.@-", "a.@\u{e9}\u{301}\u{17f}\u{212a}\u{1f600}", "co.@-_%+", "co.@"]
+        for alphabet in alphabets.map({ Array($0.unicodeScalars) }) {
+            for _ in 0..<10_000 {
+                var scalars = String.UnicodeScalarView()
+                for _ in 0..<Int.random(in: 1...24, using: &generator) {
+                    scalars.append(alphabet.randomElement(using: &generator)!)
+                }
+                let raw = String(scalars)
+                let expected = backtracking.stringByReplacingMatches(
+                    in: raw,
+                    range: NSRange(location: 0, length: raw.utf16.count),
+                    withTemplate: "[REDACTED_EMAIL]"
+                )
+                let sanitized = CrumbLogSanitizer.sanitize(raw)
+                if sanitized != expected {
+                    Issue.record("\(raw) became \(sanitized), not \(expected)")
+                }
+            }
+        }
+    }
+
+    // The backtracking rule needs minutes for these; the limit only has to tell the two apart.
+    @Test
+    func sanitizesLongUnbrokenTokensInLinearTime() {
+        let token = String(repeating: "%7B%22id%22%3A%22a%20b%22%7D", count: 3_000)
+        let startedAt = Date()
+        for raw in [token, token + "@", "a@" + String(repeating: "a.b.1", count: 16_000)] {
+            #expect(CrumbLogSanitizer.sanitize(raw) == raw)
+        }
+        #expect(Date().timeIntervalSince(startedAt) < 20)
+    }
+
+    // A pattern that uses matcher stack for every character runs out of it here. NSRegularExpression reports
+    // no error then: it leaves that address and every later one unredacted.
+    @Test
+    func redactsAddressesInAndAfterVeryLongTokens() {
+        let long = String(repeating: "a", count: 400_000)
+        let results = [long + "@example.test", "a@example." + long, long].map {
+            CrumbLogSanitizer.sanitize($0 + " person@example.test")
+        }
+        #expect(results[0] == "[REDACTED_EMAIL] [REDACTED_EMAIL]")
+        #expect(results[1] == "[REDACTED_EMAIL] [REDACTED_EMAIL]")
+        #expect(results[2] == long + " [REDACTED_EMAIL]")
+    }
+
     @Test
     func redactsConsistentlyFromConcurrentCallers() {
         var generator = SeededGenerator(state: 0xC0C0)

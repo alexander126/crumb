@@ -151,7 +151,14 @@ package enum CrumbLogSanitizer {
             Replacement(credentialPrefix + #"(?!["']|\[REDACTED\](?=[\s,;}\]]|$))[^\s,;}\]]+"#, "$1[REDACTED]"),
             Replacement(#"(?i)(https?://)[^/\s:@]+:[^/@\s]+@"#, "$1[REDACTED]@"),
             Replacement(#"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+"#, "Bearer [REDACTED]"),
-            Replacement(#"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"#, "[REDACTED_EMAIL]"),
+            // Matches `\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b`, but tries each run of address characters once,
+            // from its start or from the previous address, instead of again from every word boundary inside it.
+            // The group keeps any punctuation before that boundary. Avoid `++` and `{2,}` here: they use matcher
+            // stack for every character, and past its limit NSRegularExpression silently leaves the rest unredacted.
+            Replacement(
+                #"(?i)(?:\G|(?<![A-Z0-9._%+-]))((?>[A-Z0-9._%+-]*?\b))[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z][A-Z]+\b"#,
+                "$1[REDACTED_EMAIL]"
+            ),
             Replacement(#"\b(?:\d[ -]*?){13,19}\b"#, "[REDACTED_NUMBER]"),
             Replacement(#"([?&][A-Za-z0-9._~-]+)=([^&#\s]*)"#, "$1=[REDACTED]")
         ]

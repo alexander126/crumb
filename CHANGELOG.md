@@ -47,6 +47,11 @@ Semantic Versioning while the public API is released.
   value. They are now compiled once per process, which shortens log collection,
   screen-context updates, and saving and recovering JavaScript failures. The
   patterns, their order and what they redact are unchanged.
+- iOS: redacting email addresses now takes time proportional to the text. A long
+  unbroken token, such as a percent-encoded payload in a log or description,
+  could take seconds. The same characters are redacted as before, except that a
+  top-level domain of more than about 333,000 letters no longer stops email
+  redaction for the rest of the text.
 
 ## [0.0.1-rc.8] - Candidate
 
