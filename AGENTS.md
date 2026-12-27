@@ -108,6 +108,10 @@ gate script starts to read a new file, add that file to the path filter in
 checks are acceptance-driven and must use the documented quality matrix,
 synthetic data, and private local evidence handling.
 
+Native example builds leave several gigabytes in each worktree. When a task no
+longer needs them, list them with `npm run clean:builds` and delete them with
+`npm run clean:builds -- --yes`. The command covers only the checkout it runs in.
+
 ## Shared resources and release locks
 
 - Coordinate before controlling a shared iOS device, Android device or
