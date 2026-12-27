@@ -535,6 +535,22 @@ describe('React Native JavaScript crash capture', () => {
       }
     });
 
+    it('redacts addresses inside and after megabyte tokens', async () => {
+      const size = 1_048_576;
+      for (const [index, token] of [
+        `${'a'.repeat(size)}@example.test`,
+        `${'a.b%'.repeat(size / 4)}@example.test`,
+        `a@b.${'c'.repeat(size)}`,
+        `a@${'bc.'.repeat(size / 4)}co`,
+      ].entries()) {
+        const record = await captureRejection({
+          name: `${token} me@example.test`,
+          message: `megabyte token ${index}`,
+        });
+        expect(record.type).toBe('[REDACTED_EMAIL] [REDACTED_EMAIL]');
+      }
+    });
+
     it('sanitizes long unbroken tokens in linear time', async () => {
       const token = '%7B%22id%22%3A%22a%20b%22%7D'.repeat(10_000);
       const startedAt = Date.now();

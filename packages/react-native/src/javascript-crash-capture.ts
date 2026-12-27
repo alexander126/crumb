@@ -692,23 +692,55 @@ function sanitizeText(
   return truncateUtf8(sanitized.trim(), maximumBytes);
 }
 
-// Either an address, or the whole run of address characters so that a run is
-// scanned once instead of again from every word boundary inside it.
-const EMAIL_OR_RUN =
-  /([.%+-]*)(\w[A-Z0-9._%+-]*@[A-Z0-9.-]+\.[A-Z]{2,}\b(?:[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b)*)|[A-Z0-9._%+-]+/gi;
-
 /**
  * Redacts what `\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b` matches, in linear
- * time. Avoids lookbehind, which JavaScriptCore lacks before iOS 16.4.
+ * time: finds each domain, then walks back over the characters before its `@`.
+ * Lookbehind would be shorter, but JavaScriptCore lacks it before iOS 16.4.
  */
 function redactEmails(value: string): string {
-  if (!value.includes('@')) return value;
-  return value.replace(
-    EMAIL_OR_RUN,
-    (run: string, leading: string, addresses?: string) =>
-      addresses === undefined
-        ? run
-        : leading + '[REDACTED_EMAIL]'.repeat(addresses.split('@').length - 1)
+  const domain = /@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
+  let result = '';
+  let end = 0;
+  for (
+    let match = domain.exec(value);
+    match !== null;
+    match = domain.exec(value)
+  ) {
+    const at = match.index;
+    let start = at;
+    while (start > end && isEmailCharacter(value.charCodeAt(start - 1))) {
+      start -= 1;
+    }
+    // An address starts at a word boundary. The end of the previous one is a
+    // boundary; anywhere else, leading punctuation is not part of the address.
+    if (end === 0 || start > end) {
+      while (start < at && !isWordCharacter(value.charCodeAt(start))) {
+        start += 1;
+      }
+    }
+    if (start === at) continue;
+    result += `${value.slice(end, start)}[REDACTED_EMAIL]`;
+    end = domain.lastIndex;
+  }
+  return result + value.slice(end);
+}
+
+function isWordCharacter(code: number): boolean {
+  return (
+    (code >= 0x61 && code <= 0x7a) || // a-z
+    (code >= 0x41 && code <= 0x5a) || // A-Z
+    (code >= 0x30 && code <= 0x39) || // 0-9
+    code === 0x5f // _
+  );
+}
+
+function isEmailCharacter(code: number): boolean {
+  return (
+    isWordCharacter(code) ||
+    code === 0x25 || // %
+    code === 0x2b || // +
+    code === 0x2d || // -
+    code === 0x2e // .
   );
 }
 

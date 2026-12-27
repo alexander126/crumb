@@ -106,4 +106,21 @@ class CrumbCredentialRedactionTest {
         }
         assertEquals("[REDACTED_EMAIL]", CrumbFailureText.sanitize("x$token@example.test"))
     }
+
+    @Test(timeout = 20_000)
+    fun redactsAddressesInsideAndAfterAMegabyteToken() {
+        val size = 1 shl 20
+        val address = "me@example.test"
+        listOf(
+            "a".repeat(size) to "a".repeat(size),
+            "a.b%".repeat(size / 4) to "a.b%".repeat(size / 4),
+            "a@".repeat(size / 2) to "a@".repeat(size / 2),
+            "a".repeat(size) + "@example.test" to "[REDACTED_EMAIL]",
+            "a@b." + "c".repeat(size) to "[REDACTED_EMAIL]",
+            "a@b." + "c".repeat(size) + "1" to "a@b." + "c".repeat(size) + "1",
+        ).forEach { (token, expected) ->
+            // Not assertEquals: a failure would print megabytes.
+            assertTrue(token.take(8), CrumbFailureText.sanitize("$token $address") == "$expected [REDACTED_EMAIL]")
+        }
+    }
 }
