@@ -174,6 +174,9 @@ public enum CrumbIOSConsumer {
     "-scheme", "CrumbIOSConsumer",
     "-destination", "generic/platform=iOS Simulator",
     "-derivedDataPath", join(consumer, "DerivedData"),
+    // One simulator architecture is enough here: the pod lints compile both.
+    "ARCHS=arm64",
+    "ONLY_ACTIVE_ARCH=YES",
     "build",
   ], { cwd: consumer, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   assert.match(log, /\*\* BUILD SUCCEEDED \*\*/, "SwiftPM iOS consumer did not report a successful build");
