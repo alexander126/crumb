@@ -39,7 +39,9 @@ outside the public repository.
 Generate the native projects with `corepack yarn example expo prebuild --clean`.
 This replaces generated native files, so keep any native customization in the
 Expo configuration/plugin. The existing `build:ios` and `build:android` scripts
-build debug apps. For crash/source-map acceptance, use release builds instead:
+build debug apps. `build:android` compiles arm64 only; set `CRUMB_ANDROID_ABIS`
+for another device, for example `CRUMB_ANDROID_ABIS=x86_64` for an emulator on an
+Intel computer. For crash/source-map acceptance, use release builds instead:
 
 ```sh
 cd example
