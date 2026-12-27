@@ -92,9 +92,10 @@ Use the commands already exercised by the package scripts and workflows:
   relative links, and run any directly affected contract check. For site changes, run the build, type, formatting, link and browser checks
   documented in `website/README.md` and `.github/workflows/docs-ci.yml`.
 
-The native CI workflow runs the release gate on every pull request. React
-Native package and consumer-example workflows run when their path filters
-match. Read the changed workflow before adding a new command to a PR report.
+The native CI workflow runs the release gate on pull requests that change an
+input of the gate. React Native package and consumer-example workflows also run
+when their path filters match. Read the changed workflow before adding a new
+command to a PR report.
 
 Physical-device and hosted-device checks are acceptance-driven. Coordinate the
 exclusive device/session lock, use disposable builds and synthetic data, and

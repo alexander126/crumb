@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -42,13 +42,23 @@ function buildLinkMap() {
     ],
     { cwd: repositoryRoot, stdio: "inherit" },
   );
-  if (result.status !== 0) process.exit(result.status ?? 1);
+  try {
+    if (result.status !== 0) {
+      process.exitCode = result.status ?? 1;
+      throw new Error("The CrumbDemo release build failed.");
+    }
 
-  const matches = findFiles(derivedData, "CrumbDemo-LinkMap-normal-arm64.txt");
-  if (matches.length !== 1) {
-    throw new Error(`Expected one CrumbDemo linker map, found ${matches.length}.`);
+    const matches = findFiles(derivedData, "CrumbDemo-LinkMap-normal-arm64.txt");
+    if (matches.length !== 1) {
+      throw new Error(`Expected one CrumbDemo linker map, found ${matches.length}.`);
+    }
+    // Keep the map for inspection, not the whole build that produced it.
+    const map = join(mkdtempSync(join(tmpdir(), "crumb-ios-link-map-")), "CrumbDemo-LinkMap.txt");
+    copyFileSync(matches[0], map);
+    return map;
+  } finally {
+    rmSync(derivedData, { recursive: true, force: true });
   }
-  return matches[0];
 }
 
 function findFiles(directory, name) {

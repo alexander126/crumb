@@ -100,13 +100,29 @@ workflows map to these commands:
 
 The root `npm test` command runs the contract check and both native unit-test
 suites. The native CI workflow also runs the release gate and release artifact
-verification on every pull request. React Native package and consumer-example
-workflows are path-filtered; run them when their paths or workflow inputs are
-changed. Physical-device and hosted compatibility checks are acceptance-driven
-and must use the documented quality matrix, synthetic data, and private local
-evidence handling.
+verification on every pull request that changes an input of the gate. The
+native, React Native package, and consumer-example workflows are
+path-filtered; run them when their paths or workflow inputs are changed. When a
+gate script starts to read a new file, add that file to the path filter in
+`.github/workflows/native-ci.yml`. Physical-device and hosted compatibility
+checks are acceptance-driven and must use the documented quality matrix,
+synthetic data, and private local evidence handling.
+
+Native example builds leave several gigabytes in each worktree. When a task no
+longer needs them, list them with `npm run clean:builds` and delete them with
+`npm run clean:builds -- --yes`. The command covers only the checkout it runs in.
 
 ## Shared resources and release locks
+
+- Treat the computer's CPU, memory, and disk as shared too. Run one heavy native
+  build at a time across all sessions and worktrees. `npm run release:check` and
+  the React Native package's example-build, `pack:check:ios`, `pack:check:expo`
+  and `test:android-release` scripts wait for each other and stop when disk is
+  low; do not bypass that with direct `xcodebuild` or Gradle calls.
+- Use one booted simulator or emulator per task, and shut down the ones you
+  booted when the task ends. Leave devices that another task booted alone.
+- Let GitHub run the release gate and example builds when a pull request already
+  covers them. Wait with one bounded watch, not a polling loop without a deadline.
 
 - Coordinate before controlling a shared iOS device, Android device or
   emulator, hosted device session, or other exclusive test resource. Only one

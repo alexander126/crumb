@@ -53,6 +53,9 @@ npm run build:android
 Each native build script performs a clean platform prebuild first so it proves
 the package autolinks from a generated consumer project.
 
+`build:android` compiles arm64 only. Set `CRUMB_ANDROID_ABIS` for another device,
+for example `CRUMB_ANDROID_ABIS=x86_64` for an emulator on an Intel computer.
+
 The app keeps `@crumbsdk/react-native` and `react-native-nitro-modules` as
 direct, exact dependencies because both ship native code and must resolve as a
 single copy in the host application.
