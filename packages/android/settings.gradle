@@ -14,5 +14,14 @@ dependencyResolutionManagement {
     }
 }
 
+// The local build cache lets separate worktrees reuse each other's outputs. CI
+// keeps compiling and testing from source, so a gate result never comes from a
+// cache that an earlier run saved.
+buildCache {
+    local {
+        enabled = System.getenv("CI") == null
+    }
+}
+
 rootProject.name = "crumb-android"
 include ":crumb-core", ":crumb-ui", ":crumb-react-native", ":demo"
