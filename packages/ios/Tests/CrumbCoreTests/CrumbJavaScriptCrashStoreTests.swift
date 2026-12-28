@@ -202,6 +202,100 @@ struct CrumbJavaScriptCrashStoreTests {
         #expect(limited.records().first?.stack != nil)
     }
 
+    /// `record` runs on the JavaScript thread, so it must not pay to sanitize every pending failure
+    /// the way `records()` does. The bound is relative: both run on the same store and machine.
+    @Test
+    func recordingDoesNotReloadEveryPendingFailure() throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = CrumbJavaScriptCrashStore(rootURL: root)
+        let message = String(repeating: "GET /v1/orders?page=3 status 200 token=abc123 ", count: 80)
+        for index in 0..<49 { #expect(store.record(pendingJSON(index, message: message))) }
+
+        func fastest(_ body: () -> Void) -> UInt64 {
+            (0..<3).map { _ in
+                let start = DispatchTime.now().uptimeNanoseconds
+                body()
+                return DispatchTime.now().uptimeNanoseconds - start
+            }.min()!
+        }
+        let loadingAll = fastest { #expect(store.records().count == 49) }
+        let recording = fastest {
+            #expect(store.record(pendingJSON(49, message: message)))
+            #expect(store.remove(recordID: pendingID(49)))
+        }
+        #expect(recording < loadingAll / 3, "record took \(recording) ns, loading every record \(loadingAll) ns")
+    }
+
+    @Test
+    func recordingRemovesEveryKindOfCorruptFileSoNoneKeepsASlot() throws {
+        let valid = pendingJSON(1)
+        let corrupt: [(String, String)] = [
+            ("truncated", String(valid.prefix(valid.count / 2))),
+            ("empty", ""),
+            ("oversized", valid + String(repeating: " ", count: 32_768)),
+            ("schema", valid.replacingOccurrences(of: "\"1.0\"", with: "\"2.0\"")),
+            ("record ID", valid.replacingOccurrences(of: pendingID(1), with: "short")),
+            ("fingerprint", valid.replacingOccurrences(of: pendingFingerprint(1), with: "not-hex")),
+            ("source", valid.replacingOccurrences(of: "\"javascript\",\n  \"kind\"", with: "\"other\",\n  \"kind\"")),
+            ("kind", valid.replacingOccurrences(of: "\"exception\"", with: "\"other\"")),
+            ("date", valid.replacingOccurrences(of: "2026-09-02T12:00:00Z", with: "yesterday")),
+            ("blank type", valid.replacingOccurrences(of: "\"TypeError\"", with: "\" \"")),
+            ("blank message", valid.replacingOccurrences(of: "JS exploded\"", with: "\"")),
+            ("control-only message", valid.replacingOccurrences(of: "\"JS exploded\"", with: "\" \\u0007\\u007f\\n\"")),
+            ("wrong type", valid.replacingOccurrences(of: "\"ota-17\"", with: "17")),
+        ]
+        for (name, contents) in corrupt {
+            #expect(contents != valid, "\(name)")
+            let root = temporaryRoot()
+            defer { try? FileManager.default.removeItem(at: root) }
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            let file = root.appendingPathComponent("\(pendingID(1)).json")
+            try Data(contents.utf8).write(to: file)
+            // The only slot is free again as soon as the corrupt file is gone.
+            let store = CrumbJavaScriptCrashStore(rootURL: root, limits: .init(maximumRecords: 1))
+            #expect(store.record(pendingJSON(2)), "\(name)")
+            #expect(!FileManager.default.fileExists(atPath: file.path), "\(name)")
+            #expect(store.records().map(\.recordID) == [pendingID(2)], "\(name)")
+        }
+    }
+
+    @Test
+    func mergesIntoOnlyTheMatchingRecordAmongManyAndSeesEditsFromAnotherStore() throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = CrumbJavaScriptCrashStore(rootURL: root)
+        let other = CrumbJavaScriptCrashStore(rootURL: root)
+        for index in 0..<6 { #expect((index % 2 == 0 ? store : other).record(pendingJSON(index))) }
+        func contents() throws -> [String: Data] {
+            try Dictionary(uniqueKeysWithValues: FileManager.default.contentsOfDirectory(atPath: root.path).map {
+                ($0, try Data(contentsOf: root.appendingPathComponent($0)))
+            })
+        }
+        var before = try contents()
+        #expect(store.record(recordJSON(
+            recordID: "jsc_AAAAAAAAAAAAAAAA", fingerprint: pendingFingerprint(3).uppercased(),
+            source: "native_termination_wrapper", kind: "native_termination_wrapper"
+        )))
+        var after = try contents()
+        let merged = "\(pendingID(3)).json"
+        #expect(before.removeValue(forKey: merged) != after.removeValue(forKey: merged))
+        #expect(before == after)
+        #expect(store.records().first { $0.recordID == pendingID(3) }?.nativeTerminationWrapperObserved == true)
+
+        // Nothing is remembered between calls: a record removed elsewhere is recorded anew.
+        #expect(other.remove(recordID: pendingID(4)))
+        #expect(store.record(pendingJSON(7, fingerprint: pendingFingerprint(4))))
+        #expect(store.records().contains { $0.recordID == pendingID(7) })
+        #expect(store.records().count == 6)
+    }
+
+    private func pendingID(_ index: Int) -> String { "jsc_" + String(format: "%032d", index) }
+    private func pendingFingerprint(_ index: Int) -> String { String(format: "%015xf", index) }
+    private func pendingJSON(_ index: Int, fingerprint: String? = nil, message: String = "JS exploded") -> String {
+        recordJSON(recordID: pendingID(index), fingerprint: fingerprint ?? pendingFingerprint(index), message: message)
+    }
+
     private func failureContext() -> CrumbJavaScriptFailureContext {
         .init(capturedAt: Date(timeIntervalSince1970: 1_788_350_400), processName: "SyntheticApp", processID: 777,
               cpuUsagePercent: 0, residentMemoryBytes: 12_000_000, physicalFootprintBytes: 15_000_000,

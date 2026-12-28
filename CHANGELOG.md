@@ -80,6 +80,10 @@ Semantic Versioning while the public API is released.
   now use a faster lossless PNG encoder. The pixels, dimensions, byte limit and
   masking are unchanged. These files are RGB instead of RGBA, and their size can
   differ slightly.
+- iOS and Android: saving a React Native JavaScript failure sanitized every
+  failure still waiting on the device again, while the JavaScript thread waited.
+  Only a pending failure that the new one merges into is now sanitized again.
+  Limits, merging and the removal of corrupt files are unchanged.
 
 ## [0.0.1-rc.8] - Candidate
 
