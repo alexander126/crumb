@@ -70,12 +70,13 @@ class CrumbReportUploadWorker internal constructor(
         var uploadedReportCount = 0
         var shouldRetry = false
         var wasCancelled = false
+        var canSkipFailure = false
 
         try {
             queue.recoverInterruptedUploads(owner)
             val reports = queue.ownedReports(owner)
             terminalReportIds.retainAll(reports.filter { it.state == CrumbQueuedReportState.FAILED }.map { it.reportId }.toSet())
-            for (report in reports) {
+            for (report in deliveryOrder(reports)) {
                 if (report.reportId in terminalReportIds) continue
                 try {
                     checkCancellation()
@@ -85,6 +86,7 @@ class CrumbReportUploadWorker internal constructor(
                     checkCancellation()
                     queue.remove(report.reportId)
                     uploadedReportCount += 1
+                    canSkipFailure = true
                 } catch (_: CancellationException) {
                     runCatching { queue.markPending(report.reportId) }
                     wasCancelled = true
@@ -93,7 +95,10 @@ class CrumbReportUploadWorker internal constructor(
                     runCatching { queue.markFailed(report.reportId, failure.reason) }
                     if (failure.retryable) {
                         shouldRetry = true
-                        break
+                        // Go on only when the server has just accepted another report.
+                        if (!canSkipFailure || !isReportScoped(failure.reason)) break
+                        canSkipFailure = false
+                        continue
                     }
                     terminalReportIds.add(report.reportId)
                 } catch (_: Exception) {
@@ -113,6 +118,26 @@ class CrumbReportUploadWorker internal constructor(
             shouldRetry = shouldRetry,
             wasCancelled = wasCancelled,
         )
+    }
+
+    /**
+     * Oldest first, unless the server has rejected a specific report. Failed
+     * reports then wait behind the others, fewest attempts first, so one that
+     * keeps failing neither holds back the queue nor stops being retried.
+     */
+    private fun deliveryOrder(reports: List<CrumbQueuedReportSummary>): List<CrumbQueuedReportSummary> {
+        if (reports.none { isReportScoped(it.lastError) }) return reports
+        // The sort is stable, so equals stay oldest first.
+        return reports.sortedBy { if (it.state == CrumbQueuedReportState.FAILED) it.attemptCount else 0 }
+    }
+
+    /**
+     * Whether a stored failure reason concerns one report. Network errors and
+     * HTTP 408, 425, 429 and 503 concern the connection or the whole server.
+     */
+    private fun isReportScoped(reason: String?): Boolean {
+        val statusCode = reason?.substringAfter(".http_", "")?.toIntOrNull() ?: return false
+        return (statusCode in 500..599 && statusCode != 503) || reason == "artifact.http_403"
     }
 
     private fun upload(payload: CrumbQueuedReportPayload) {

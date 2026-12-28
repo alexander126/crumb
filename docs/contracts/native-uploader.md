@@ -38,6 +38,11 @@ accepted.
 
 - Network errors, HTTP 408/425/429, 5xx responses, and an expired artifact
   target (`403`) are retryable.
+- Reports go oldest first until one gets a 5xx other than 503, or an artifact
+  `403`. While such a report stays `failed`, all `failed` reports go after the
+  others, fewest attempts first. After such a failure the pass continues only if
+  it has delivered a report since its previous one; otherwise it ends. Every
+  other retryable failure ends the pass.
 - A response body above the 1 MiB read ceiling is refused while it is being
   received and is terminal, not a network error: the ceiling is a property of
   the endpoint, so resending would repeat it on every pass. It is stored as

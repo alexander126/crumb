@@ -72,6 +72,9 @@ Semantic Versioning while the public API is released.
   proportional to the text. A long unbroken token, such as a percent-encoded
   payload in a log or description, could take seconds. The same characters are
   redacted as before.
+- A queued report that the server keeps rejecting with a retryable error no
+  longer holds back the reports queued after it. It is retried after them, so
+  delivery is oldest first only while no report has been rejected that way.
 
 ## [0.0.1-rc.8] - Candidate
 
