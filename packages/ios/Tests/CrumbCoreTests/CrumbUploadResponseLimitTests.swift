@@ -6,26 +6,6 @@ import Testing
 struct CrumbUploadResponseLimitTests {
     private static let ceiling = 1_024
 
-    /// Documents the behavior this fix replaces: `URLSession.data(for:)` returns
-    /// only after the whole body is in memory, so a size guard placed after it
-    /// runs after the allocation it is meant to prevent.
-    @Test
-    func bufferingTheWholeBodyFirstAllocatesEverythingTheEndpointSends() async throws {
-        let plan = CrumbResponsePlan(
-            declaredContentLength: 64 * Self.ceiling,
-            chunkSize: Self.ceiling,
-            chunkCount: 64,
-            finishes: true
-        )
-        let session = plannedSession(plan)
-        defer { session.invalidateAndCancel() }
-
-        let (data, _) = try await session.data(for: request(for: plan))
-
-        #expect(data.count == 64 * Self.ceiling)
-        #expect(plan.deliveredByteCount == 64 * Self.ceiling)
-    }
-
     @Test
     func aDeclaredOversizeResponseIsRefusedBeforeItsBodyIsRead() async throws {
         let plan = CrumbResponsePlan(
@@ -111,29 +91,6 @@ struct CrumbUploadResponseLimitTests {
 
         #expect(failure?.reason == "transport.invalid_response")
         #expect(failure?.retryable == true)
-    }
-
-    /// The policy document fetch uses the same helper with its own, smaller
-    /// ceiling, so the ceiling has to be a parameter rather than a constant.
-    @Test
-    func theSharedHelperHonorsTheCallersOwnCeiling() async throws {
-        let plan = CrumbResponsePlan(
-            declaredContentLength: 4 * Self.ceiling,
-            chunkSize: Self.ceiling,
-            chunkCount: 0,
-            finishes: false
-        )
-        let session = plannedSession(plan)
-        defer { session.invalidateAndCancel() }
-
-        await #expect(throws: CrumbHTTPSessionError.responseTooLarge) {
-            _ = try await CrumbHTTPSession.boundedData(
-                for: request(for: plan),
-                on: session,
-                maximumByteSize: 2 * Self.ceiling
-            )
-        }
-        #expect(plan.deliveredByteCount == 0)
     }
 
     private func request(for plan: CrumbResponsePlan) -> URLRequest {

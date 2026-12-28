@@ -125,7 +125,6 @@ describe('Crumb React Native adapter', () => {
   });
 
   it('captures console errors without swallowing the host console method', async () => {
-    const originalConsoleError = console.error;
     const consoleError = jest
       .spyOn(console, 'error')
       .mockImplementation(() => undefined);
@@ -148,8 +147,9 @@ describe('Crumb React Native adapter', () => {
     });
 
     Crumb.disableConsoleCapture();
+    // Checked before mockRestore, which would put the console back by itself.
+    expect(console.error).toBe(consoleError);
     consoleError.mockRestore();
-    expect(console.error).toBe(originalConsoleError);
   });
 
   it('fails closed for console logs until native policy permits collection', async () => {

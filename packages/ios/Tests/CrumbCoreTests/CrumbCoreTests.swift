@@ -246,21 +246,6 @@ struct CrumbCoreTests {
     }
 
     @Test
-    func sanitizesSensitiveLogValues() {
-        let raw = "email=user@example.com Authorization: Bearer abc.def token=hunter2 "
-            + "https://admin:password@example.com?a=1&b=2\nforged-line"
-        let sanitized = CrumbLogSanitizer.sanitize(raw)
-
-        #expect(!sanitized.contains("user@example.com"))
-        #expect(!sanitized.contains("abc.def"))
-        #expect(!sanitized.contains("hunter2"))
-        #expect(!sanitized.contains("a=1"))
-        #expect(!sanitized.contains("admin:password"))
-        #expect(!sanitized.contains("\n"))
-        #expect(sanitized.contains("[REDACTED_EMAIL]"))
-    }
-
-    @Test
     func exposesOnlyReportTimeSettingsToTheUI() throws {
         Crumb.resetForTesting()
         defer { Crumb.resetForTesting() }

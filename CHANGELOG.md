@@ -43,6 +43,26 @@ Semantic Versioning while the public API is released.
 
 ### Fixed
 
+- iOS: on-device sanitization compiled its redaction patterns again for every
+  value. They are now compiled once per process, which shortens log collection,
+  screen-context updates, and saving and recovering JavaScript failures. The
+  patterns, their order and what they redact are unchanged.
+- iOS: redacting email addresses now takes time proportional to the text. A long
+  unbroken token, such as a percent-encoded payload in a log or description,
+  could take seconds. The same characters are redacted as before, except that a
+  top-level domain of more than about 333,000 letters no longer stops email
+  redaction for the rest of the text.
+- Android: moving between Activities no longer restarts an upload. Every change
+  of Activity, and every rotation that recreates one, was treated as leaving the
+  application: it cancelled the upload in progress, which then began again from
+  the first byte, and it sent every permanently rejected report again. Delivery
+  now stops when the last started Activity stops, so it also continues while the
+  application is visible behind a permission prompt or in picture-in-picture.
+- iOS and Android: the SDK sanitized the whole custom context again each time it
+  read its settings, which happens on every display frame with rendering
+  diagnostics on and on every React Native log entry. The context is now
+  sanitized once per configuration. The workspace policy is still evaluated on
+  every read.
 - React Native: with `diagnostics.javascriptCrashCapture` enabled, recording a
   JavaScript failure could block the JavaScript thread for seconds when the
   stack, the message, or buffered logs were longer than their capture limits.

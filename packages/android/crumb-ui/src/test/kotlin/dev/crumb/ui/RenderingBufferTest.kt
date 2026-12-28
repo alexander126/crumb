@@ -17,8 +17,10 @@ class RenderingBufferTest {
     }
     @Test fun boundsSamplesAndDropsInvalidDurations() {
         val buffer = RenderingBuffer()
-        repeat(2000) { buffer.record(10000, 8.0, 8.0, null) }
+        // Into an empty buffer: a full one would drop these whatever they held.
         buffer.record(10000, Double.NaN, 8.0, null)
+        assertNull(buffer.snapshot(10000))
+        repeat(2000) { buffer.record(10000, 8.0, 8.0, null) }
         assertEquals(1000, requireNotNull(buffer.snapshot(10000)).sampleCount)
     }
 }

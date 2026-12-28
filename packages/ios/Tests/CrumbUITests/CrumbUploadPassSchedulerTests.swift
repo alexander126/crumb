@@ -83,9 +83,11 @@ struct CrumbUploadPassSchedulerTests {
         _ = scheduler.requestWake()
 
         scheduler.leaveForeground()
+        // Read before the pass finishes, which clears the request by itself.
+        let isStillRequested = scheduler.isWakeRequested
         let restarts = scheduler.passDidFinish()
 
-        #expect(scheduler.isWakeRequested == false)
+        #expect(isStillRequested == false)
         #expect(restarts == false)
     }
 

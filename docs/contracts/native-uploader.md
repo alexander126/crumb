@@ -58,7 +58,9 @@ accepted.
   A connectivity-restored signal wakes the uploader immediately and resets the
   delay. Connectivity monitoring stops when the queue drains or only a terminal
   failure remains.
-- Backgrounding cancels in-flight work. Cancellation returns the current item
+- Backgrounding cancels in-flight work. On Android the application is in the
+  background once its last started Activity has stopped, other than for a
+  configuration change. Cancellation returns the current item
   to `pending`; it never deletes an explicitly submitted report. Process death
   is recovered by the same `uploading`-to-`pending` rule.
 - Stored failure reasons are bounded operation/status codes. They do not include

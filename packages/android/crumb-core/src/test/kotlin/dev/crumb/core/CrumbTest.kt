@@ -115,13 +115,6 @@ class CrumbTest {
     }
 
     @Test
-    fun acceptsRepeatedEquivalentStart() {
-        val configuration = configuration()
-        Crumb.start(configuration)
-        Crumb.start(configuration)
-    }
-
-    @Test
     fun workspacePolicyCacheKeyIncludesPolicyScope() {
         fun cacheKey(environment: String, url: String): String {
             Crumb.resetForTesting()

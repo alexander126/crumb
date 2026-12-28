@@ -17,14 +17,12 @@ struct CrumbWindowSelectionTests {
             (isForegroundActive: false, windows: [FakeWindow(name: "background", isKey: true)]),
             (isForegroundActive: true, windows: [FakeWindow(name: "active", isKey: true)])
         ]
-        let legacy = scenes.flatMap(\.windows).first { $0.isKey }
 
         let selected = CrumbWindowSelection.presentationWindow(
             scenes: scenes,
             isKeyWindow: \.isKey
         )
 
-        #expect(legacy?.name == "background")
         #expect(selected?.name == "active")
     }
 
