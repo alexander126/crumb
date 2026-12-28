@@ -103,13 +103,13 @@ class CrumbRecoveryUploadTest {
         assertTrue(CrumbReporter.install(activity.application, activity))
         awaitCondition(pumpMain = false) { !shadowOf(Looper.getMainLooper()).isIdle }
         shadowOf(Looper.getMainLooper()).idle()
-        host.pause()
+        host.pause().stop()
         recordCrash(activity)
         assertTrue(recover(activity))
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(0, completions.get())
         assertEquals(0, queue.reports().single().attemptCount)
-        host.resume()
+        host.start().resume()
         awaitUpload(queue, completions)
     }
 
