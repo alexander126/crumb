@@ -12,6 +12,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -29,6 +30,7 @@ import android.view.Window
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -344,47 +346,52 @@ object CrumbReporter {
     ): View {
         session.screen = ReporterScreen.PROMPT
         return verticalLayout(activity).apply {
-            setPadding(dp(activity, 12), 0, dp(activity, 12), dp(activity, 12))
+            setPadding(dp(activity, CrumbDesign.SPACE_ROW), 0, dp(activity, CrumbDesign.SPACE_ROW), dp(activity, CrumbDesign.SPACE_ROW))
             addView(LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(activity, 16), dp(activity, 16), dp(activity, 16), dp(activity, 16))
+                setPadding(
+                    dp(activity, CrumbDesign.SPACE_INSET),
+                    dp(activity, CrumbDesign.SPACE_INSET),
+                    dp(activity, CrumbDesign.SPACE_INSET),
+                    dp(activity, CrumbDesign.SPACE_INSET),
+                )
                 background = CrumbDesign.rounded(
                     activity,
                     CrumbDesign.CANVAS,
-                    radius = 20,
+                    radius = CrumbDesign.RADIUS_PROMPT,
                     strokeWidth = 0,
                 )
                 elevation = dp(activity, 12).toFloat()
 
                 addView(CrumbMarkView(activity, showsTile = true), LinearLayout.LayoutParams(
-                    dp(activity, 42),
-                    dp(activity, 42),
-                ).apply { marginEnd = dp(activity, 13) })
+                    dp(activity, CrumbDesign.TAP_TARGET),
+                    dp(activity, CrumbDesign.TAP_TARGET),
+                ).apply { marginEnd = dp(activity, CrumbDesign.SPACE_ROW) })
 
                 addView(verticalLayout(activity).apply {
-                    addView(text(activity, activity.getString(R.string.crumb_report_a_problem_question), 16f, CrumbDesign.INK).apply {
+                    addView(text(activity, activity.getString(R.string.crumb_report_a_problem_question), CrumbDesign.TEXT_BODY, CrumbDesign.INK).apply {
                         typeface = mediumTypeface()
                         tag = "crumb.shake-prompt-title"
                     })
                     addView(text(
                         activity,
                         activity.getString(R.string.crumb_shake_message),
-                        14f,
+                        CrumbDesign.TEXT_LABEL,
                         CrumbDesign.SECONDARY_TEXT,
-                    ).withMargins(activity, top = 2))
+                    ).withMargins(activity, top = CrumbDesign.SPACE_TIGHT))
                 }, LinearLayout.LayoutParams(
                     0,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     1f,
                 ))
 
-                addView(text(activity, activity.getString(R.string.crumb_report), 16f, CrumbDesign.ACCENT_DARK).apply {
+                addView(text(activity, activity.getString(R.string.crumb_report), CrumbDesign.TEXT_BODY, CrumbDesign.ACCENT_DARK).apply {
                     typeface = mediumTypeface()
                     gravity = Gravity.CENTER
                     setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10))
-                    minimumWidth = dp(activity, 48)
-                    minHeight = dp(activity, 48)
+                    minimumWidth = dp(activity, CrumbDesign.TAP_TARGET)
+                    minHeight = dp(activity, CrumbDesign.TAP_TARGET)
                     isClickable = true
                     isFocusable = true
                     tag = "crumb.shake-report"
@@ -405,8 +412,13 @@ object CrumbReporter {
     ): View {
         session.screen = ReporterScreen.FORM
         val content = verticalLayout(activity).apply {
-            background = CrumbDesign.rounded(activity, CrumbDesign.CANVAS, radius = 28, strokeWidth = 0)
-            setPadding(dp(activity, 20), dp(activity, 12), dp(activity, 20), dp(activity, 26))
+            background = CrumbDesign.rounded(activity, CrumbDesign.CANVAS, radius = CrumbDesign.RADIUS_SHEET, strokeWidth = 0)
+            setPadding(
+                dp(activity, CrumbDesign.SPACE_PAGE),
+                dp(activity, CrumbDesign.SPACE_ROW),
+                dp(activity, CrumbDesign.SPACE_PAGE),
+                dp(activity, 24),
+            )
         }
 
         val grabber = View(activity).apply {
@@ -416,7 +428,7 @@ object CrumbReporter {
             grabber,
             LinearLayout.LayoutParams(dp(activity, 32), dp(activity, 4)).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(activity, 6)
+                bottomMargin = dp(activity, CrumbDesign.SPACE_TIGHT)
             },
         )
 
@@ -424,37 +436,33 @@ object CrumbReporter {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val close = text(activity, "×", 22f, CrumbDesign.SECONDARY_TEXT).apply {
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            contentDescription = activity.getString(R.string.crumb_close_report)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { requestFinish(activity, session) }
+        val close = headerIcon(activity, R.drawable.crumb_ic_close, R.string.crumb_close_report) {
+            requestFinish(activity, session)
         }
-        header.addView(close, LinearLayout.LayoutParams(dp(activity, 34), dp(activity, 48)))
-        val headerTitle = text(activity, activity.getString(R.string.crumb_report_a_problem), 20f, CrumbDesign.INK).apply {
+        header.addView(close, LinearLayout.LayoutParams(dp(activity, CrumbDesign.TAP_TARGET), dp(activity, CrumbDesign.TAP_TARGET)))
+        val headerTitle = text(activity, activity.getString(R.string.crumb_report_a_problem), CrumbDesign.TEXT_TITLE, CrumbDesign.INK).apply {
             gravity = Gravity.CENTER_VERTICAL
             typeface = mediumTypeface()
             isFocusable = true
         }
-        header.addView(headerTitle, LinearLayout.LayoutParams(0, dp(activity, 48), 1f))
-        content.addView(header, matchWrap().withMargins(activity, bottom = 14))
+        header.addView(headerTitle, LinearLayout.LayoutParams(0, dp(activity, CrumbDesign.TAP_TARGET), 1f))
+        content.addView(header, matchWrap().withMargins(activity, bottom = CrumbDesign.SPACE_SECTION))
 
         val category = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             background = CrumbDesign.rounded(
                 activity,
                 CrumbDesign.CANVAS,
-                radius = 99,
-                stroke = CrumbDesign.DISABLED,
+                radius = CrumbDesign.RADIUS_PILL,
+                stroke = CrumbDesign.DIVIDER,
             )
             contentDescription = activity.getString(R.string.crumb_report_category)
             tag = "crumb.category"
         }
         val categorySegments = categories.mapIndexed { index, _ ->
-            text(activity, localizedCategory(activity, index), 14f, CrumbDesign.SECONDARY_TEXT).apply {
+            text(activity, localizedCategory(activity, index), CrumbDesign.TEXT_LABEL, CrumbDesign.SECONDARY_TEXT).apply {
                 gravity = Gravity.CENTER
-                minHeight = dp(activity, 42)
+                minHeight = dp(activity, CrumbDesign.TAP_TARGET)
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
@@ -464,34 +472,39 @@ object CrumbReporter {
             }
         }
         categorySegments.forEach { segment ->
-            category.addView(segment, LinearLayout.LayoutParams(0, dp(activity, 42), 1f))
+            category.addView(segment, LinearLayout.LayoutParams(0, dp(activity, CrumbDesign.TAP_TARGET), 1f))
         }
         styleCategorySegments(activity, category, session.categoryIndex)
         category.visibility = if (
             session.settings.reporter.visibleFields.contains(dev.crumb.core.CrumbReporterField.CATEGORY)
         ) View.VISIBLE else View.GONE
-        content.addView(category, matchWrap().withMargins(activity, bottom = 18))
+        content.addView(category, matchWrap().withMargins(activity, bottom = CrumbDesign.SPACE_SECTION))
 
         val descriptionField = verticalLayout(activity).apply {
             minimumHeight = dp(activity, 96)
-            setPadding(dp(activity, 16), dp(activity, 9), dp(activity, 16), dp(activity, 12))
+            setPadding(
+                dp(activity, CrumbDesign.SPACE_INSET),
+                dp(activity, CrumbDesign.SPACE_ROW),
+                dp(activity, CrumbDesign.SPACE_INSET),
+                dp(activity, CrumbDesign.SPACE_ROW),
+            )
             background = MaterialDescriptionFieldDrawable(activity)
-            addView(text(activity, activity.getString(R.string.crumb_what_happened), 12f, CrumbDesign.ACCENT_DARK))
+            addView(text(activity, activity.getString(R.string.crumb_what_happened), CrumbDesign.TEXT_CAPTION, CrumbDesign.ACCENT_DARK))
         }
         val description = EditText(activity).apply {
             setTextColor(CrumbDesign.INK)
-            textSize = 16f
+            textSize = CrumbDesign.TEXT_BODY
             gravity = Gravity.TOP
             minLines = 2
             setText(session.description)
-            setPadding(0, dp(activity, 4), 0, 0)
+            setPadding(0, dp(activity, CrumbDesign.SPACE_TIGHT), 0, 0)
             background = ColorDrawable(Color.TRANSPARENT)
             contentDescription = activity.getString(R.string.crumb_problem_description)
             filters = arrayOf(InputFilter.LengthFilter(4_000))
             tag = "crumb.description"
         }
         descriptionField.addView(description, matchWrap())
-        content.addView(descriptionField, matchWrap().withMargins(activity, bottom = 18))
+        content.addView(descriptionField, matchWrap().withMargins(activity, bottom = CrumbDesign.SPACE_SECTION))
 
         val screenshotContainer = verticalLayout(activity)
         content.addView(screenshotContainer, matchWrap())
@@ -501,18 +514,20 @@ object CrumbReporter {
         val diagnosticsCard = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(activity, 2), 0, dp(activity, 2))
         }
-        val statusDot = text(
-            activity,
-            "●",
-            12f,
-            if (session.diagnostics == null) CrumbDesign.WARNING else CrumbDesign.ACCENT,
-        ).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        val statusDot = View(activity).apply {
+            background = CrumbDesign.rounded(
+                activity,
+                if (session.diagnostics == null) CrumbDesign.WARNING else CrumbDesign.ACCENT,
+                radius = CrumbDesign.RADIUS_PILL,
+                strokeWidth = 0,
+            )
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
         diagnosticsCard.addView(statusDot, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-        ).apply { marginEnd = dp(activity, 10) })
+            dp(activity, CrumbDesign.STATUS_DOT),
+            dp(activity, CrumbDesign.STATUS_DOT),
+        ).apply { marginEnd = dp(activity, CrumbDesign.SPACE_COMPACT) })
         val diagnosticsLabel = text(
             activity,
             if (session.diagnostics == null) {
@@ -523,7 +538,7 @@ object CrumbReporter {
                     CrumbEvidenceCounts.diagnosticItemCount(requireNotNull(session.diagnostics)),
                 )
             },
-            14f,
+            CrumbDesign.TEXT_LABEL,
             CrumbDesign.SECONDARY_TEXT,
         ).apply {
             tag = "crumb.diagnostics-summary"
@@ -532,7 +547,7 @@ object CrumbReporter {
             activity,
             session.diagnostics?.let { shortDiagnostics(activity, it) }
                 ?: activity.getString(R.string.crumb_collecting_context),
-            12f,
+            CrumbDesign.TEXT_CAPTION,
             CrumbDesign.MUTED_TEXT,
         ).apply { visibility = View.GONE }
         diagnosticsCard.addView(diagnosticsLabel, LinearLayout.LayoutParams(
@@ -543,13 +558,13 @@ object CrumbReporter {
         diagnosticsCard.addView(text(
             activity,
             activity.getString(R.string.crumb_view),
-            14f,
+            CrumbDesign.TEXT_LABEL,
             CrumbDesign.ACCENT_DARK,
         ).apply {
             typeface = mediumTypeface()
             gravity = Gravity.CENTER
-            minHeight = dp(activity, 32)
-            minimumWidth = dp(activity, 48)
+            minHeight = dp(activity, CrumbDesign.TAP_TARGET)
+            minimumWidth = dp(activity, CrumbDesign.TAP_TARGET)
             isClickable = true
             isFocusable = true
             setOnClickListener {
@@ -565,7 +580,7 @@ object CrumbReporter {
         val reviewsBeforeSending = session.settings.reporter.reviewBeforeSending
         // The streamlined flow keeps collected context out of the user's way.
         if (reviewsBeforeSending) {
-            content.addView(diagnosticsCard, matchWrap().withMargins(activity, bottom = 10))
+            content.addView(diagnosticsCard, matchWrap().withMargins(activity, bottom = CrumbDesign.SPACE_SECTION))
         }
 
         val review = Button(activity).apply {
@@ -609,26 +624,26 @@ object CrumbReporter {
             } else {
                 activity.getString(R.string.crumb_ready_to_review)
             },
-            12f,
+            CrumbDesign.TEXT_CAPTION,
             CrumbDesign.MUTED_TEXT,
         ).apply { gravity = Gravity.CENTER }
         actionHelper.visibility = if (
             session.description.isNotBlank() && session.diagnostics != null &&
                 session.screenshotCaptureComplete
         ) View.GONE else View.VISIBLE
-        content.addView(actionHelper, matchWrap().withMargins(activity, top = 7))
+        content.addView(actionHelper, matchWrap().withMargins(activity, top = CrumbDesign.SPACE_COMPACT))
         if (!reviewsBeforeSending) {
             // Without the review step this is the only place the privacy
             // boundary is stated to the user.
             content.addView(text(
                 activity,
                 activity.getString(R.string.crumb_android_privacy_note),
-                12.5f,
+                CrumbDesign.TEXT_CAPTION,
                 CrumbDesign.MUTED_TEXT,
             ).apply {
                 gravity = Gravity.CENTER
                 textAlignment = View.TEXT_ALIGNMENT_CENTER
-            }, matchWrap().withMargins(activity, top = 8))
+            }, matchWrap().withMargins(activity, top = CrumbDesign.SPACE_COMPACT))
         }
 
         session.diagnosticsLabel = diagnosticsLabel
@@ -675,16 +690,16 @@ object CrumbReporter {
         val diagnostics = session.diagnostics ?: return null
         return runCatching { buildEnvelope(session, diagnostics) }.getOrElse {
             val content = verticalLayout(activity).apply {
-                setPadding(dp(activity, 24), dp(activity, 24), dp(activity, 24), dp(activity, 32))
-                addView(text(activity, activity.getString(R.string.crumb_draft_failed_title), 28f, CrumbDesign.INK))
+                setPadding(dp(activity, 24), dp(activity, 24), dp(activity, 24), dp(activity, 24))
+                addView(text(activity, activity.getString(R.string.crumb_draft_failed_title), CrumbDesign.TEXT_DISPLAY, CrumbDesign.INK))
                 addView(text(
                     activity,
                     activity.getString(R.string.crumb_draft_failed_message),
-                    16f,
-                    Color.RED,
-                ).withMargins(activity, top = 18, bottom = 18))
+                    CrumbDesign.TEXT_BODY,
+                    CrumbDesign.DANGER,
+                ).withMargins(activity, top = CrumbDesign.SPACE_SECTION, bottom = CrumbDesign.SPACE_SECTION))
                 addView(Button(activity).apply {
-                    text = activity.getString(R.string.crumb_done)
+                    CrumbDesign.stylePrimaryButton(activity, this, activity.getString(R.string.crumb_done))
                     setOnClickListener { finishSession(session) }
                 }, matchWrap())
             }
@@ -771,8 +786,13 @@ object CrumbReporter {
         val category = categories.getOrElse(session.categoryIndex) { categories.first() }
         val hasScreenshot = session.screenshotArtifact != null
         val content = verticalLayout(activity).apply {
-            background = CrumbDesign.rounded(activity, CrumbDesign.CANVAS, radius = 28, strokeWidth = 0)
-            setPadding(dp(activity, 20), dp(activity, 12), dp(activity, 20), dp(activity, 26))
+            background = CrumbDesign.rounded(activity, CrumbDesign.CANVAS, radius = CrumbDesign.RADIUS_SHEET, strokeWidth = 0)
+            setPadding(
+                dp(activity, CrumbDesign.SPACE_PAGE),
+                dp(activity, CrumbDesign.SPACE_ROW),
+                dp(activity, CrumbDesign.SPACE_PAGE),
+                dp(activity, 24),
+            )
         }
 
         content.addView(
@@ -781,53 +801,42 @@ object CrumbReporter {
             },
             LinearLayout.LayoutParams(dp(activity, 32), dp(activity, 4)).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(activity, 6)
+                bottomMargin = dp(activity, CrumbDesign.SPACE_TIGHT)
             },
         )
         val header = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        header.addView(text(activity, "←", 20f, CrumbDesign.SECONDARY_TEXT).apply {
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            contentDescription = activity.getString(R.string.crumb_back_to_report)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener {
-                if (!session.isSaving) showReporter(activity, dialog, session)
-            }
-        }, LinearLayout.LayoutParams(dp(activity, 34), dp(activity, 48)))
-        header.addView(text(activity, activity.getString(R.string.crumb_review), 20f, CrumbDesign.INK).apply {
+        header.addView(headerIcon(activity, R.drawable.crumb_ic_back, R.string.crumb_back_to_report) {
+            if (!session.isSaving) showReporter(activity, dialog, session)
+        }, LinearLayout.LayoutParams(dp(activity, CrumbDesign.TAP_TARGET), dp(activity, CrumbDesign.TAP_TARGET)))
+        header.addView(text(activity, activity.getString(R.string.crumb_review), CrumbDesign.TEXT_TITLE, CrumbDesign.INK).apply {
             gravity = Gravity.CENTER_VERTICAL
             typeface = mediumTypeface()
-        }, LinearLayout.LayoutParams(0, dp(activity, 48), 1f))
-        content.addView(header, matchWrap().withMargins(activity, bottom = 12))
+        }, LinearLayout.LayoutParams(0, dp(activity, CrumbDesign.TAP_TARGET), 1f))
+        content.addView(header, matchWrap().withMargins(activity, bottom = CrumbDesign.SPACE_SECTION))
 
         val reportCard = verticalLayout(activity).apply {
-            addView(text(
+            addView(CrumbDesign.sectionLabel(
                 activity,
                 activity.getString(
                     R.string.crumb_your_report,
-                    localizedCategory(activity, session.categoryIndex).uppercase(),
+                    localizedCategory(activity, session.categoryIndex),
                 ),
-                10f,
-                CrumbDesign.TERTIARY_TEXT,
-            ).apply {
-                typeface = android.graphics.Typeface.MONOSPACE
-                letterSpacing = 0.1f
-            })
-            addView(text(activity, session.description, 15.5f, CrumbDesign.INK).withMargins(activity, top = 6))
+            ))
+            addView(text(activity, session.description, CrumbDesign.TEXT_BODY, CrumbDesign.INK).withMargins(activity, top = CrumbDesign.SPACE_COMPACT))
         }
-        content.addView(reportCard, matchWrap().withMargins(activity, bottom = 14))
+        content.addView(reportCard, matchWrap().withMargins(activity, bottom = CrumbDesign.SPACE_SECTION))
 
         val attachmentCard = verticalLayout(activity).apply {
             addView(View(activity).apply {
                 setBackgroundColor(CrumbDesign.DIVIDER)
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 1)))
-            addView(text(activity, activity.getString(R.string.crumb_whats_attached), 10f, CrumbDesign.TERTIARY_TEXT).apply {
-                typeface = android.graphics.Typeface.MONOSPACE
-                letterSpacing = 0.1f
-            }.withMargins(activity, top = 12, bottom = 5))
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, CrumbDesign.BORDER_HAIRLINE)))
+            addView(CrumbDesign.sectionLabel(
+                activity,
+                activity.getString(R.string.crumb_whats_attached),
+            ).withMargins(activity, top = CrumbDesign.SPACE_SECTION, bottom = CrumbDesign.SPACE_COMPACT))
         }
         val appVersion = runCatching {
             val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
@@ -870,7 +879,7 @@ object CrumbReporter {
             ),
             isLast = true,
         )
-        content.addView(attachmentCard, matchWrap().withMargins(activity, bottom = 14))
+        content.addView(attachmentCard, matchWrap().withMargins(activity, bottom = CrumbDesign.SPACE_SECTION))
 
         val summary = buildString {
             appendLine("Envelope: ${envelope.reportId}")
@@ -945,11 +954,16 @@ object CrumbReporter {
             appendLine("SERIALIZED REPORT ENVELOPE")
             appendLine(envelope.json)
         }
-        val technicalDetail = text(activity, summary, 14f, Color.DKGRAY).apply {
+        val technicalDetail = text(activity, summary, CrumbDesign.TEXT_LABEL, Color.DKGRAY).apply {
             typeface = android.graphics.Typeface.MONOSPACE
             tag = "crumb.draft-summary"
             setTextColor(CrumbDesign.TEXT_ON_DARK)
-            setPadding(dp(activity, 14), dp(activity, 14), dp(activity, 14), dp(activity, 14))
+            setPadding(
+                dp(activity, CrumbDesign.SPACE_INSET),
+                dp(activity, CrumbDesign.SPACE_INSET),
+                dp(activity, CrumbDesign.SPACE_INSET),
+                dp(activity, CrumbDesign.SPACE_INSET),
+            )
             background = CrumbDesign.rounded(
                 activity,
                 CrumbDesign.DARK_SURFACE,
@@ -957,7 +971,7 @@ object CrumbReporter {
             )
             visibility = View.GONE
         }
-        content.addView(technicalDetail, matchWrap())
+        content.addView(technicalDetail, matchWrap().withMargins(activity, bottom = CrumbDesign.SPACE_SECTION))
         content.addView(Button(activity).apply {
             CrumbDesign.stylePrimaryButton(
                 activity,
@@ -975,12 +989,12 @@ object CrumbReporter {
         content.addView(text(
             activity,
             activity.getString(R.string.crumb_android_privacy_note),
-            12.5f,
+            CrumbDesign.TEXT_CAPTION,
             CrumbDesign.MUTED_TEXT,
         ).apply {
             gravity = Gravity.CENTER
             textAlignment = View.TEXT_ALIGNMENT_CENTER
-        }, matchWrap().withMargins(activity, top = 8))
+        }, matchWrap().withMargins(activity, top = CrumbDesign.SPACE_COMPACT))
         return draggableReporter(activity, session).apply {
             isFillViewport = true
             addView(content)
@@ -1050,16 +1064,21 @@ object CrumbReporter {
         val previewDialog = Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen)
         val content = verticalLayout(activity).apply {
             setBackgroundColor(Color.BLACK)
-            setPadding(dp(activity, 12), dp(activity, 12), dp(activity, 12), dp(activity, 12))
+            setPadding(
+                dp(activity, CrumbDesign.SPACE_ROW),
+                dp(activity, CrumbDesign.SPACE_ROW),
+                dp(activity, CrumbDesign.SPACE_ROW),
+                dp(activity, CrumbDesign.SPACE_ROW),
+            )
         }
-        content.addView(text(activity, activity.getString(R.string.crumb_close), 16f, Color.WHITE).apply {
+        content.addView(text(activity, activity.getString(R.string.crumb_close), CrumbDesign.TEXT_BODY, Color.WHITE).apply {
             gravity = Gravity.CENTER
             typeface = mediumTypeface()
             isClickable = true
             isFocusable = true
             contentDescription = activity.getString(R.string.crumb_close_preview)
             setOnClickListener { previewDialog.dismiss() }
-        }, LinearLayout.LayoutParams(dp(activity, 72), dp(activity, 48)).apply {
+        }, LinearLayout.LayoutParams(dp(activity, 72), dp(activity, CrumbDesign.TAP_TARGET)).apply {
             gravity = Gravity.END
         })
         content.addView(ImageView(activity).apply {
@@ -1088,7 +1107,7 @@ object CrumbReporter {
             announceForAccessibility(activity.getString(R.string.crumb_context_ready_announcement))
         }
         session.diagnosticsDetailLabel?.text = summary
-        session.diagnosticsStatusDot?.setTextColor(CrumbDesign.ACCENT)
+        (session.diagnosticsStatusDot?.background as? GradientDrawable)?.setColor(CrumbDesign.ACCENT)
         updateReviewState(session)
     }
 
@@ -1100,7 +1119,12 @@ object CrumbReporter {
         val screenshotCard = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(activity, 14), dp(activity, 12), dp(activity, 14), dp(activity, 12))
+            setPadding(
+                dp(activity, CrumbDesign.SPACE_INSET),
+                dp(activity, CrumbDesign.SPACE_ROW),
+                dp(activity, CrumbDesign.SPACE_INSET),
+                dp(activity, CrumbDesign.SPACE_ROW),
+            )
             background = CrumbDesign.rounded(activity, CrumbDesign.MUTED_SURFACE, strokeWidth = 0)
         }
         val masked = session.screenshotMasking == CrumbScreenshotMaskingState.APPLIED
@@ -1111,7 +1135,7 @@ object CrumbReporter {
             background = CrumbDesign.rounded(
                 activity,
                 CrumbDesign.DARK_SURFACE,
-                radius = 9,
+                radius = CrumbDesign.RADIUS_THUMBNAIL,
                 strokeWidth = 0,
             )
             clipToOutline = true
@@ -1122,8 +1146,8 @@ object CrumbReporter {
         }
         screenshotCard.addView(preview, LinearLayout.LayoutParams(dp(activity, 42), dp(activity, 56)))
         val screenshotCopy = verticalLayout(activity).apply {
-            setPadding(dp(activity, 14), 0, 0, 0)
-            addView(text(activity, activity.getString(R.string.crumb_screenshot_attached), 15f, CrumbDesign.INK).apply {
+            setPadding(dp(activity, CrumbDesign.SPACE_ROW), 0, 0, 0)
+            addView(text(activity, activity.getString(R.string.crumb_screenshot_attached), CrumbDesign.TEXT_BODY, CrumbDesign.INK).apply {
                 typeface = mediumTypeface()
             })
             addView(text(
@@ -1133,9 +1157,9 @@ object CrumbReporter {
                 } else {
                     activity.getString(R.string.crumb_tap_to_preview)
                 },
-                12f,
+                CrumbDesign.TEXT_CAPTION,
                 CrumbDesign.MUTED_TEXT,
-            ).withMargins(activity, top = 3))
+            ).withMargins(activity, top = CrumbDesign.SPACE_TIGHT))
             isClickable = true
             isFocusable = true
             setOnClickListener { showScreenshotPreview(activity, bitmap, masked) }
@@ -1144,11 +1168,11 @@ object CrumbReporter {
             screenshotCopy,
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
-        screenshotCard.addView(text(activity, activity.getString(R.string.crumb_remove), 14f, CrumbDesign.ACCENT_DARK).apply {
+        screenshotCard.addView(text(activity, activity.getString(R.string.crumb_remove), CrumbDesign.TEXT_LABEL, CrumbDesign.ACCENT_DARK).apply {
             typeface = mediumTypeface()
             gravity = Gravity.CENTER
-            minimumWidth = dp(activity, 48)
-            minHeight = dp(activity, 48)
+            minimumWidth = dp(activity, CrumbDesign.TAP_TARGET)
+            minHeight = dp(activity, CrumbDesign.TAP_TARGET)
             isClickable = true
             isFocusable = true
             setOnClickListener {
@@ -1156,7 +1180,7 @@ object CrumbReporter {
                 container.removeAllViews()
             }
         })
-        container.addView(screenshotCard, matchWrap().withMargins(activity, bottom = 18))
+        container.addView(screenshotCard, matchWrap().withMargins(activity, bottom = CrumbDesign.SPACE_SECTION))
     }
 
     private fun updateReviewState(session: ReporterSession) {
@@ -1331,7 +1355,7 @@ object CrumbReporter {
                 CrumbDesign.rounded(
                     activity,
                     CrumbDesign.SELECTED_FILL,
-                    radius = 99,
+                    radius = CrumbDesign.RADIUS_PILL,
                     strokeWidth = 0,
                 )
             } else {
@@ -1355,23 +1379,24 @@ object CrumbReporter {
         if (isLast) {
             container.addView(View(activity).apply {
                 setBackgroundColor(CrumbDesign.DIVIDER)
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 1)).apply {
-                topMargin = dp(activity, 3)
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, CrumbDesign.BORDER_HAIRLINE)).apply {
+                topMargin = dp(activity, CrumbDesign.SPACE_TIGHT)
+                bottomMargin = dp(activity, CrumbDesign.SPACE_TIGHT)
             })
         }
         container.addView(LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(activity, 3), 0, dp(activity, 3))
-            addView(text(activity, title, 14f, CrumbDesign.SECONDARY_TEXT), LinearLayout.LayoutParams(
+            setPadding(0, dp(activity, CrumbDesign.SPACE_TIGHT), 0, dp(activity, CrumbDesign.SPACE_TIGHT))
+            addView(text(activity, title, CrumbDesign.TEXT_LABEL, CrumbDesign.SECONDARY_TEXT), LinearLayout.LayoutParams(
                 0,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 1f,
             ))
-            addView(text(activity, value, 12f, CrumbDesign.INK).apply {
+            addView(text(activity, value, CrumbDesign.TEXT_CAPTION, CrumbDesign.INK).apply {
                 typeface = android.graphics.Typeface.MONOSPACE
                 gravity = Gravity.END
-                maxLines = 1
+                maxLines = 2
             }, LinearLayout.LayoutParams(
                 0,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1388,6 +1413,22 @@ object CrumbReporter {
         text = value
         textSize = size
         setTextColor(color)
+    }
+
+    /** A 24 dp icon at the leading edge of a full-size tap target. */
+    private fun headerIcon(
+        activity: Activity,
+        icon: Int,
+        description: Int,
+        onClick: () -> Unit,
+    ) = ImageButton(activity).apply {
+        val inset = dp(activity, (CrumbDesign.TAP_TARGET - CrumbDesign.ICON) / 2)
+        background = null
+        setImageResource(icon)
+        setColorFilter(CrumbDesign.SECONDARY_TEXT)
+        setPaddingRelative(0, inset, 2 * inset, inset)
+        contentDescription = activity.getString(description)
+        setOnClickListener { onClick() }
     }
 
     private fun mediumTypeface() = android.graphics.Typeface.create(
@@ -1504,7 +1545,7 @@ object CrumbReporter {
         var hostActivity = WeakReference<Activity>(null)
         var diagnosticsLabel: TextView? = null
         var diagnosticsDetailLabel: TextView? = null
-        var diagnosticsStatusDot: TextView? = null
+        var diagnosticsStatusDot: View? = null
         var reviewButton: Button? = null
         var actionHelperLabel: TextView? = null
         var screenshotContainer: LinearLayout? = null
@@ -1527,10 +1568,10 @@ private class MaterialDescriptionFieldDrawable(context: Context) : Drawable() {
 
     override fun draw(canvas: Canvas) {
         val rect = RectF(bounds)
-        val radius = 6f * density
+        val radius = CrumbDesign.RADIUS_CONTROL * density
         canvas.drawRoundRect(rect, radius, radius, fill)
         canvas.drawRect(rect.left, rect.bottom - radius, rect.right, rect.bottom, fill)
-        canvas.drawRect(rect.left, rect.bottom - 2f * density, rect.right, rect.bottom, accent)
+        canvas.drawRect(rect.left, rect.bottom - CrumbDesign.BORDER_FOCUS * density, rect.right, rect.bottom, accent)
     }
 
     override fun setAlpha(alpha: Int) {
@@ -1567,7 +1608,7 @@ private class CrumbMarkView(
         super.onDraw(canvas)
         if (showsTile) {
             val bounds = RectF(0f, 0f, width.toFloat(), height.toFloat())
-            canvas.drawRoundRect(bounds, 11f * density, 11f * density, backgroundPaint)
+            canvas.drawRoundRect(bounds, CrumbDesign.RADIUS_CONTROL * density, CrumbDesign.RADIUS_CONTROL * density, backgroundPaint)
         }
 
         val glyphSize = 24f * density

@@ -358,7 +358,7 @@ final class CrumbDemoUITests: XCTestCase {
         app.launchArguments += [
             "-AppleInterfaceStyle", "Dark",
             "-UIPreferredContentSizeCategoryName",
-            "UICTContentSizeCategoryAccessibilityExtraExtraExtraLarge",
+            "UICTContentSizeCategoryAccessibilityXXXL",
         ]
         app.launchEnvironment["CRUMB_TEST_APPEARANCE"] = "dark"
         app.launchEnvironment["CRUMB_DEMO_REVIEW_BEFORE_SENDING"] = "1"

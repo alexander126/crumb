@@ -8,6 +8,8 @@ enum CrumbDesign {
         static let accent = UIColor(crumbLight: 0x0FB489, dark: 0x2DD4A7)
         static let accentDark = UIColor(crumbLight: 0x077056, dark: 0x72E2C1)
         static let actionFill = UIColor(crumbLight: 0x0FB489, dark: 0x2DD4A7)
+        /// Text on `actionFill`. White on jade is too faint to read.
+        static let onAction = UIColor(crumb: 0x062A21)
         static let canvas = UIColor(crumbLight: 0xFBFBFD, dark: 0x121419)
         static let elevatedSurface = UIColor(crumbLight: 0xFFFFFF, dark: 0x191C22)
         static let surface = UIColor(crumbLight: 0xF7F8FB, dark: 0x191C22)
@@ -27,26 +29,52 @@ enum CrumbDesign {
         static let markTile = UIColor(crumb: 0x16181D)
     }
 
+    // Layout tokens. docs/design-system.md explains when to use each one, and
+    // CrumbDesign.kt holds the same values for Android.
     enum Spacing {
+        /// Edge of the screen to content.
         static let page: CGFloat = 20
-        static let section: CGFloat = 18
+        /// Between separate blocks.
+        static let section: CGFloat = 16
+        /// Edge of a card or field to its content.
+        static let inset: CGFloat = 16
+        /// Between items that belong together.
         static let row: CGFloat = 12
         static let compact: CGFloat = 8
+        /// Between a title and its caption.
+        static let tight: CGFloat = 4
     }
 
     enum Radius {
-        static let card: CGFloat = 14
+        static let thumbnail: CGFloat = 8
         static let control: CGFloat = 12
+        static let card: CGFloat = 14
         static let button: CGFloat = 14
+        static let prompt: CGFloat = 20
+        static let sheet: CGFloat = 28
     }
 
+    enum Border {
+        static let hairline: CGFloat = 1
+        static let focus: CGFloat = 2
+    }
+
+    enum Size {
+        /// Smallest area a person can reliably hit.
+        static let tapTarget: CGFloat = 44
+        static let primaryAction: CGFloat = 52
+    }
+
+    /// Names a card. Sentence case and secondary text keep it readable.
     static func sectionLabel(_ value: String) -> UILabel {
-        let label = UILabel()
-        label.text = value.uppercased()
-        label.font = .preferredFont(forTextStyle: .caption1).withWeight(.semibold)
-        label.textColor = Color.mutedText
-        label.adjustsFontForContentSizeCategory = true
-        return label
+        label(value, style: .caption1, weight: .semibold, color: Color.secondaryText)
+    }
+
+    /// Technical values line up in monospace and still follow the text-size setting.
+    static func monospacedFont() -> UIFont {
+        UIFontMetrics(forTextStyle: .caption1).scaledFont(
+            for: .monospacedSystemFont(ofSize: 12, weight: .regular)
+        )
     }
 
     static func label(
@@ -64,31 +92,21 @@ enum CrumbDesign {
         return label
     }
 
-    static func statusDot(color: UIColor) -> UILabel {
-        let dot = label("●", style: .caption1, color: color)
-        dot.setContentHuggingPriority(.required, for: .horizontal)
-        dot.setContentCompressionResistancePriority(.required, for: .horizontal)
-        dot.accessibilityElementsHidden = true
-        return dot
-    }
-
     static func styleCard(
-        _ view: UIView,
-        fill: UIColor = Color.surface,
-        border: UIColor = Color.divider
+        _ view: CrumbCardView,
+        fill: UIColor = Color.surface
     ) {
         view.backgroundColor = fill
         view.layer.cornerRadius = Radius.card
         view.layer.cornerCurve = .continuous
-        view.layer.borderWidth = 1
-        view.layer.borderColor = border.cgColor
+        view.setBorder(Color.divider, width: Border.hairline)
     }
 
     static func primaryButton(title: String) -> UIButton.Configuration {
         var configuration = UIButton.Configuration.filled()
         configuration.title = title
         configuration.baseBackgroundColor = Color.actionFill
-        configuration.baseForegroundColor = .white
+        configuration.baseForegroundColor = Color.onAction
         configuration.cornerStyle = .fixed
         configuration.background.cornerRadius = Radius.button
         configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
@@ -97,18 +115,6 @@ enum CrumbDesign {
             return outgoing
         }
         return configuration
-    }
-
-    static func metadataLabel(_ value: String) -> UILabel {
-        let label = UILabel()
-        label.text = value.uppercased()
-        label.font = UIFontMetrics(forTextStyle: .caption2).scaledFont(
-            for: .monospacedSystemFont(ofSize: 10, weight: .medium)
-        )
-        label.textColor = Color.tertiaryText
-        label.numberOfLines = 0
-        label.adjustsFontForContentSizeCategory = true
-        return label
     }
 
     static func navigationAppearance() -> UINavigationBarAppearance {
@@ -121,6 +127,52 @@ enum CrumbDesign {
             .font: UIFont.preferredFont(forTextStyle: .headline).withWeight(.semibold)
         ]
         return appearance
+    }
+}
+
+/// A row that becomes a column at the accessibility text sizes, where words
+/// no longer fit side by side.
+@MainActor
+class CrumbRowView: UIStackView {
+    private var rowAlignment: UIStackView.Alignment?
+
+    func stackAtLargestText(rowAlignment: UIStackView.Alignment) {
+        self.rowAlignment = rowAlignment
+        updateAxis()
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        updateAxis()
+    }
+
+    private func updateAxis() {
+        guard let rowAlignment else { return }
+        let stacks = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        axis = stacks ? .vertical : .horizontal
+        alignment = stacks ? .leading : rowAlignment
+    }
+}
+
+/// A bordered stack that keeps its border in step with light and dark mode.
+/// Layer colors are fixed when set, so they need refreshing by hand.
+@MainActor
+final class CrumbCardView: CrumbRowView {
+    private var borderColor = CrumbDesign.Color.divider
+
+    func setBorder(_ color: UIColor, width: CGFloat) {
+        borderColor = color
+        layer.borderWidth = width
+        updateBorderColor()
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        updateBorderColor()
+    }
+
+    private func updateBorderColor() {
+        layer.borderColor = borderColor.resolvedColor(with: traitCollection).cgColor
     }
 }
 
