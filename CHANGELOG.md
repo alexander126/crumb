@@ -31,6 +31,10 @@ Semantic Versioning while the public API is released.
   listed the attached evidence and technical detail is skipped by default, and
   the Android form no longer shows the collected-context row. The collected
   evidence, sanitization, and the durable queue are unchanged.
+- The iOS and Android reporters share one set of spacing, border, type and icon
+  rules. Section labels are sentence case and small text is at least 12 pt or
+  12 sp. On iOS, all reporter text follows the device's text-size setting, and
+  rows stack at the accessibility sizes instead of cutting words off.
 
 ### Added
 

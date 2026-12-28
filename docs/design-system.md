@@ -56,6 +56,7 @@ Distance shows what belongs together, so pick a token by relationship.
   `CrumbDesign.monospacedFont()`, never a fixed-size font.
 - When large text no longer fits side by side, stack it. Don't cut it off. The
   header stops growing at the size system navigation bars use.
+  The filled button stops growing where its title would need a second line.
 - Name a card with `sectionLabel`: sentence case, in secondary text.
 - Monospace is only for technical values.
 
