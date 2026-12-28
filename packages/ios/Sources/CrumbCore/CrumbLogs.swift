@@ -111,52 +111,71 @@ public struct CrumbLogDiagnostic: Equatable, Sendable {
 }
 
 package enum CrumbLogSanitizer {
-    package static func sanitize(_ value: String) -> String {
-        sanitize(value, preserveNewlines: false)
+    struct Replacement: Sendable {
+        let expression: NSRegularExpression
+        let template: String
+
+        init(_ pattern: String, _ template: String) {
+            expression = try! NSRegularExpression(pattern: pattern)
+            self.template = template
+        }
     }
 
-    package static func sanitize(_ value: String, preserveNewlines: Bool) -> String {
-        var sanitized = value
+    // Compiling these costs far more than matching a short value, so each is compiled once, on first
+    // use, and shared. NSRegularExpression is immutable and safe to use from several threads.
+    static let redactions: [Replacement] = {
         let credentialKeys = #"(?:proxy[-_]?authorization|authorization|(?:set[-_]?)?cookie|password|passwd|secret|(?:access|refresh|id|auth|session)[_-]?token|token|client[_-]?secret|(?:x[_-]?)?api[_-]?key)"#
         let headerKeys = #"(?:proxy[-_]?authorization|authorization|(?:set[-_]?)?cookie)"#
         let credentialPrefix = #"(?i)(?<![A-Za-z0-9_-])((["']?)"#
             + credentialKeys + #"\2\s*+[:=]\s*+)"#
         let headerPrefix = #"(?i)(?<![A-Za-z0-9_-])((["']?)"#
             + headerKeys + #"\2\s*+[:=]\s*+)"#
-        let replacements = [
+        return [
             // Preserve quoted keys and safe siblings while consuming escaped or truncated values.
-            (
+            Replacement(
                 credentialPrefix + #""(?:\\[^\r\n]|[^"\\\r\n])*+(?:"|\\?(?=[\r\n]|$))"#,
                 "$1\"[REDACTED]\""
             ),
-            (
+            Replacement(
                 credentialPrefix + #"'(?:\\[^\r\n]|[^'\\\r\n])*+(?:'|\\?(?=[\r\n]|$))"#,
                 "$1'[REDACTED]'"
             ),
             // Unexpected containers fail closed, including multiline values, rather than leaking a suffix.
-            (credentialPrefix + #"(?!\[REDACTED\](?=[\s,;}\]]|$))[\[{][\s\S]*"#, "$1[REDACTED]"),
+            Replacement(credentialPrefix + #"(?!\[REDACTED\](?=[\s,;}\]]|$))[\[{][\s\S]*"#, "$1[REDACTED]"),
             // Entire header values may contain spaces, commas, cookies, and folded continuations.
             // Skip existing markers so another pass cannot consume the following safe log context.
-            (
+            Replacement(
                 headerPrefix + #"(?!["']|\[REDACTED\](?=[\s,;}\]]|$))[^\r\n]*(?:\r?\n[ \t]+[^\r\n]*)*"#,
                 "$1[REDACTED]"
             ),
-            (credentialPrefix + #"(?!["']|\[REDACTED\](?=[\s,;}\]]|$))[^\s,;}\]]+"#, "$1[REDACTED]"),
-            (#"(?i)(https?://)[^/\s:@]+:[^/@\s]+@"#, "$1[REDACTED]@"),
-            (#"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+"#, "Bearer [REDACTED]"),
-            (#"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"#, "[REDACTED_EMAIL]"),
-            (#"\b(?:\d[ -]*?){13,19}\b"#, "[REDACTED_NUMBER]"),
-            (#"([?&][A-Za-z0-9._~-]+)=([^&#\s]*)"#, "$1=[REDACTED]"),
-            (preserveNewlines ? #"[\u0000-\u0008\u000B-\u001F\u007F]"# : #"[\u0000-\u001F\u007F]"#, " ")
+            Replacement(credentialPrefix + #"(?!["']|\[REDACTED\](?=[\s,;}\]]|$))[^\s,;}\]]+"#, "$1[REDACTED]"),
+            Replacement(#"(?i)(https?://)[^/\s:@]+:[^/@\s]+@"#, "$1[REDACTED]@"),
+            Replacement(#"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+"#, "Bearer [REDACTED]"),
+            Replacement(#"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"#, "[REDACTED_EMAIL]"),
+            Replacement(#"\b(?:\d[ -]*?){13,19}\b"#, "[REDACTED_NUMBER]"),
+            Replacement(#"([?&][A-Za-z0-9._~-]+)=([^&#\s]*)"#, "$1=[REDACTED]")
         ]
+    }()
+    static let controlCharacters = Replacement(#"[\u0000-\u001F\u007F]"#, " ")
+    static let controlCharactersExceptNewlines = Replacement(#"[\u0000-\u0008\u000B-\u001F\u007F]"#, " ")
 
-        for (pattern, replacement) in replacements {
-            sanitized = sanitized.replacingOccurrences(
-                of: pattern,
-                with: replacement,
-                options: .regularExpression
-            )
+    package static func sanitize(_ value: String) -> String {
+        sanitize(value, preserveNewlines: false)
+    }
+
+    package static func sanitize(_ value: String, preserveNewlines: Bool) -> String {
+        var sanitized = value
+        for redaction in redactions {
+            sanitized = replace(redaction, in: sanitized)
         }
-        return sanitized
+        return replace(preserveNewlines ? controlCharactersExceptNewlines : controlCharacters, in: sanitized)
+    }
+
+    private static func replace(_ replacement: Replacement, in value: String) -> String {
+        replacement.expression.stringByReplacingMatches(
+            in: value,
+            range: NSRange(location: 0, length: value.utf16.count),
+            withTemplate: replacement.template
+        )
     }
 }

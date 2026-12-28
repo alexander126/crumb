@@ -41,6 +41,13 @@ Semantic Versioning while the public API is released.
   next step pointing to the project's Integrations page; setup writes no
   tracker choice or credential locally.
 
+### Fixed
+
+- iOS: on-device sanitization compiled its redaction patterns again for every
+  value. They are now compiled once per process, which shortens log collection,
+  screen-context updates, and saving and recovering JavaScript failures. The
+  patterns, their order and what they redact are unchanged.
+
 ## [0.0.1-rc.8] - Candidate
 
 See the [rc.8 release notes](docs/releases/0.0.1-rc.8.md). Publication and final
