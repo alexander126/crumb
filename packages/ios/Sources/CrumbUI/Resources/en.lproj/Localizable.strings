@@ -55,7 +55,7 @@
 "Hide technical detail" = "Hide technical detail";
 "Send" = "Send";
 "Send report" = "Send report";
-"No passwords, card numbers, keystrokes or location are ever included." = "No passwords, card numbers, keystrokes or location are ever included.";
+"Crumb doesn’t record keystrokes or location. If a screenshot is attached, check it for private details." = "Crumb doesn’t record keystrokes or location. If a screenshot is attached, check it for private details.";
 "Screenshot on" = "Screenshot on";
 "Screenshot off" = "Screenshot off";
 "What’s attached · 1 item" = "What’s attached · 1 item";

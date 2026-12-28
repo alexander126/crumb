@@ -47,6 +47,9 @@ Semantic Versioning while the public API is released.
 
 ### Fixed
 
+- iOS: the report form and review step no longer say that passwords and card
+  numbers are never included. A full screenshot can show them. The note now asks
+  the person to check an attached screenshot for private details.
 - Android: the review step always said "22 items" were attached. It now counts
   the rows it lists, as on iOS.
 - iOS: on-device sanitization compiled its redaction patterns again for every

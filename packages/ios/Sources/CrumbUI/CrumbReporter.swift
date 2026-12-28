@@ -941,10 +941,10 @@ private final class ReporterViewController: UIViewController, UITextViewDelegate
         content.addArrangedSubview(submitButton)
 
         if !reviewsBeforeSending {
-            // Without the review step this is the only place the user is told
-            // what the report never contains.
+            // Without the review step this is the only privacy note the user
+            // sees. It must stay true for a full, unmasked screenshot.
             let privacyNote = CrumbDesign.label(
-                crumbLocalized("No passwords, card numbers, keystrokes or location are ever included."),
+                crumbLocalized("Crumb doesn’t record keystrokes or location. If a screenshot is attached, check it for private details."),
                 style: .caption1,
                 color: CrumbDesign.Color.mutedText
             )
@@ -1852,7 +1852,7 @@ private final class DraftSummaryViewController: UIViewController {
         submissionControls.append(submitButton)
 
         let privacyNote = CrumbDesign.label(
-            crumbLocalized("No passwords, card numbers, keystrokes or location are ever included."),
+            crumbLocalized("Crumb doesn’t record keystrokes or location. If a screenshot is attached, check it for private details."),
             style: .caption1,
             color: CrumbDesign.Color.mutedText
         )
