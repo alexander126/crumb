@@ -268,6 +268,17 @@ sealed class CrumbStartException(message: String) : IllegalArgumentException(mes
 object Crumb {
     private val lock = Any()
     private var configuration: CrumbConfiguration? = null
+        set(value) {
+            field = value
+            sanitizedContext = null
+        }
+
+    /**
+     * The host's context values after sanitization, which is the slow part of
+     * reading the settings. They depend on the configuration alone. Which of
+     * them a report may carry is decided again on every read.
+     */
+    private var sanitizedContext: Map<String, String>? = null
     private var screenContext: String? = null
 
     /** Adapter bridge; malformed input clears the current static screen. */
@@ -588,6 +599,12 @@ object Crumb {
             workspacePolicy = workspacePolicy?.takeIf { it.isValidAt(now) },
             status = status,
             nowMillis = now,
+            contextValue = { sanitizedContextValues(configuration)[it] },
         )
     }
+
+    /** Called with the lock held, and only once context may be reported. */
+    private fun sanitizedContextValues(configuration: CrumbConfiguration): Map<String, String> =
+        sanitizedContext ?: CrumbCustomContextSanitizer.sanitizedValues(configuration.customContext)
+            .also { sanitizedContext = it }
 }
