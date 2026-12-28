@@ -264,10 +264,13 @@ internal object CrumbScreenshotArtifactPipeline {
     ): EncodedBitmap? {
         var current = resized(bitmap, maximumDimension)
         repeat(10) {
-            val bytes = ByteArrayOutputStream().use { stream ->
-                if (!current.compress(Bitmap.CompressFormat.PNG, 100, stream)) return null
-                stream.toByteArray()
-            }
+            // The platform encoder also decides how far an image over the limit is shrunk, so the
+            // fast one is used only when its result fits.
+            val bytes = CrumbPngEncoder.encode(current, maximumBytes)
+                ?: ByteArrayOutputStream().use { stream ->
+                    if (!current.compress(Bitmap.CompressFormat.PNG, 100, stream)) return null
+                    stream.toByteArray()
+                }
             if (bytes.size <= maximumBytes) return EncodedBitmap(current, bytes)
 
             val longest = max(current.width, current.height)
