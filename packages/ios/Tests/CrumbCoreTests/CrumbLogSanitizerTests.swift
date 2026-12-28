@@ -169,6 +169,99 @@ struct CrumbLogSanitizerTests {
         }
     }
 
+    @Test(arguments: [
+        ("person@example.test", "[REDACTED_EMAIL]"),
+        ("to=<first.last+tag@mail.example.test>,", "to=<[REDACTED_EMAIL]>,"),
+        ("..person@example.test", "..[REDACTED_EMAIL]"),
+        ("a@b.co-x@y.com", "[REDACTED_EMAIL][REDACTED_EMAIL]"),
+        ("a@b.co-@y.com", "[REDACTED_EMAIL][REDACTED_EMAIL]"),
+        ("-@b.co-x@y.com", "-@[REDACTED_EMAIL]"),
+        ("..@b.co@c.co", "..@[REDACTED_EMAIL]"),
+        ("a@b.co@c.co", "[REDACTED_EMAIL]@c.co"),
+        ("a@b@c.co", "a@[REDACTED_EMAIL]"),
+        ("a@b.c d@e", "a@b.c d@e")
+    ])
+    func redactsTheSameCharactersAroundEveryEmailAddress(raw: String, expected: String) {
+        #expect(CrumbLogSanitizer.sanitize(raw) == expected)
+    }
+
+    /// Runs the whole sanitizer against a copy that has the old rule, on addresses that are chained, adjacent
+    /// or overlapping, with combining marks, case-folding letters, and paired and lone surrogates.
+    @Test(arguments: [
+        ["a", "b", "Z", "1", ".", "@", "-", "_", "%", "+", " ", "/", ",", "@b.co"],
+        ["a", "B", ".", "@", "-"],
+        ["c", "o", ".", "@"],
+        ["a", ".", "@", "@a.\u{212a}\u{17f}", "\u{e9}", "\u{301}", "\u{17f}", "\u{212a}", "\u{1f600}", "\u{200d}"],
+        ["a@b.co", "x.y@m.test", "b.co@c.co", "..@b.co", "-@b.co", "a@b.c", "@c.co", "co", "a", "-", ".", "@", "%", " "],
+        ["a@b.co", "@b.co", ".\u{212a}\u{17f}", "@\u{301}", "\u{301}", "\u{e9}@b.co", "\u{1f600}", "\u{200d}", "-x@y.com", "a"],
+        ["a@b.co", "password=a@b.co", "https://u:p@h.co/?q=a@b.co", "Bearer a@b.co", "token: ", "\"", "\n", "-", "@c.co"]
+    ])
+    func redactsExactlyWhatTheBacktrackingEmailRuleRedacted(pieces: [String]) {
+        let units = pieces.map { Array($0.utf16) } + (pieces.contains("\u{1f600}") ? [[0xD83D], [0xDE00]] : [])
+        var generator = SeededGenerator(state: 0xE3A1)
+        var redacted = 0
+        for _ in 0..<10_000 {
+            let raw = (0..<Int.random(in: 1...16, using: &generator))
+                .flatMap { _ in units.randomElement(using: &generator)! }
+            let value = NSString(characters: raw, length: raw.count) as String
+            let expected = backtrackingSanitize(value)
+            let sanitized = CrumbLogSanitizer.sanitize(value)
+            if expected.contains("[REDACTED_EMAIL]") { redacted += 1 }
+            if !sanitized.utf16.elementsEqual(expected.utf16) {
+                Issue.record("\(value.debugDescription) became \(sanitized), not \(expected)")
+            }
+        }
+        #expect(redacted > 100)
+    }
+
+    @Test
+    func skipsTheEmailExpressionOnlyWithoutAnAtSign() {
+        let requirements = CrumbLogSanitizer.redactions.filter { $0.required != nil }
+        #expect(requirements.map(\.template) == ["$1[REDACTED_EMAIL]"])
+        #expect(requirements.map(\.required) == ["@".utf16.first])
+        // A combined "@" is not the `Character` "@", but it still counts as one here.
+        #expect(CrumbLogSanitizer.sanitize("@\u{301} a@b.co") == "@\u{301} [REDACTED_EMAIL]")
+        #expect(CrumbLogSanitizer.sanitize("person at example.test") == "person at example.test")
+    }
+
+    // The backtracking rule needs minutes for these; the limit only has to tell the two apart.
+    @Test
+    func sanitizesLongUnbrokenTokensInLinearTime() {
+        let token = String(repeating: "%7B%22id%22%3A%22a%20b%22%7D", count: 3_000)
+        let startedAt = Date()
+        for raw in [token, token + "@", "a@" + String(repeating: "a.b.1", count: 16_000)] {
+            #expect(CrumbLogSanitizer.sanitize(raw) == raw)
+        }
+        #expect(Date().timeIntervalSince(startedAt) < 20)
+    }
+
+    // A pattern that uses matcher stack for every character runs out of it from about 250,000 characters.
+    // NSRegularExpression reports no error then: it leaves that address and every later one unredacted.
+    @Test(arguments: [250_000, 400_000, 1_100_000])
+    func redactsAddressesAroundVeryLongTokens(length: Int) {
+        let marker = "[REDACTED_EMAIL]"
+        let letters = String(repeating: "a", count: length)
+        let encoded = "x" + String(repeating: "%7B%22", count: length / 6 + 1)
+        let dotted = String(repeating: "ab.", count: length / 3 + 1)
+        let numbered = String(repeating: "b1.", count: length / 3 + 1)
+        let cases = [
+            ("no address", letters, letters),
+            ("encoded, no address", encoded, encoded),
+            ("local part", letters + "@example.test", marker),
+            ("encoded local part", encoded + "@example.test", marker),
+            ("domain", "a@" + dotted + "test", marker),
+            ("top-level domain", "a@example." + letters, marker),
+            ("failing domain", "a@" + numbered, "a@" + numbered),
+            ("punctuation", String(repeating: ".", count: length) + "a@b.co", String(repeating: ".", count: length) + marker)
+        ]
+        for (name, raw, expected) in cases {
+            let sanitized = CrumbLogSanitizer.sanitize("first@example.test \(raw) second@example.test third@example.test")
+            // Compared outside #expect, which would print the whole text on failure.
+            let matches = sanitized == "\(marker) \(expected) \(marker) \(marker)"
+            #expect(matches, "\(name)")
+        }
+    }
+
     @Test
     func redactsConsistentlyFromConcurrentCallers() {
         var generator = SeededGenerator(state: 0xC0C0)
@@ -200,6 +293,25 @@ private func uncompiledSanitize(_ value: String, preserveNewlines: Bool) -> Stri
         )
     }
 }
+
+/// The sanitizer with the email rule it had before, which scanned a run again from every word boundary.
+private func backtrackingSanitize(_ value: String) -> String {
+    let rules = CrumbLogSanitizer.redactions.map {
+        $0.template.contains("[REDACTED_EMAIL]") ? backtrackingEmailRule : $0
+    }
+    return (rules + [CrumbLogSanitizer.controlCharacters]).reduce(value) { result, rule in
+        rule.expression.stringByReplacingMatches(
+            in: result,
+            range: NSRange(location: 0, length: result.utf16.count),
+            withTemplate: rule.template
+        )
+    }
+}
+
+private let backtrackingEmailRule = CrumbLogSanitizer.Replacement(
+    #"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"#,
+    "[REDACTED_EMAIL]"
+)
 
 private func generatedInput(using generator: inout SeededGenerator) -> String {
     let fragments = [
