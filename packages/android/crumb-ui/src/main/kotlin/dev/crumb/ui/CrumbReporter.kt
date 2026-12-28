@@ -829,57 +829,7 @@ object CrumbReporter {
         }
         content.addView(reportCard, matchWrap().withMargins(activity, bottom = CrumbDesign.SPACE_SECTION))
 
-        val attachmentCard = verticalLayout(activity).apply {
-            addView(View(activity).apply {
-                setBackgroundColor(CrumbDesign.DIVIDER)
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, CrumbDesign.BORDER_HAIRLINE)))
-            addView(CrumbDesign.sectionLabel(
-                activity,
-                activity.getString(R.string.crumb_whats_attached),
-            ).withMargins(activity, top = CrumbDesign.SPACE_SECTION, bottom = CrumbDesign.SPACE_COMPACT))
-        }
-        val appVersion = runCatching {
-            val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
-            val build = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                info.longVersionCode
-            } else {
-                @Suppress("DEPRECATION") info.versionCode.toLong()
-            }
-            "${info.versionName ?: activity.getString(R.string.crumb_unavailable)} ($build)"
-        }.getOrDefault(activity.getString(R.string.crumb_unavailable))
-        addAttachmentRow(activity, attachmentCard, activity.getString(R.string.crumb_app_release), appVersion)
-        addAttachmentRow(activity, attachmentCard, activity.getString(R.string.crumb_screen),
-            diagnostics.screenContext?.let { runCatching { org.json.JSONObject(it).getString("name") }.getOrNull() } ?: diagnostics.location)
-        addAttachmentRow(
-            activity,
-            attachmentCard,
-            activity.getString(R.string.crumb_device_and_os),
-            "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}",
-        )
-        addAttachmentRow(
-            activity,
-            attachmentCard,
-            activity.getString(R.string.crumb_app_logs),
-            activity.getString(R.string.crumb_app_provided_only),
-        )
-        val unavailableCount = listOf(
-            diagnostics.cpuUsagePercent,
-            diagnostics.residentMemoryBytes,
-            diagnostics.physicalFootprintBytes,
-            diagnostics.network.healthCheck,
-        ).count { it == null }
-        addAttachmentRow(
-            activity,
-            attachmentCard,
-            activity.getString(R.string.crumb_not_available),
-            activity.resources.getQuantityString(
-                R.plurals.crumb_items,
-                unavailableCount,
-                unavailableCount,
-            ),
-            isLast = true,
-        )
-        content.addView(attachmentCard, matchWrap().withMargins(activity, bottom = CrumbDesign.SPACE_SECTION))
+        content.addView(attachmentCard(activity, diagnostics), matchWrap().withMargins(activity, bottom = CrumbDesign.SPACE_SECTION))
 
         val summary = buildString {
             appendLine("Envelope: ${envelope.reportId}")
@@ -1366,6 +1316,50 @@ object CrumbReporter {
                 localizedCategory(activity, index),
                 if (selected) activity.getString(R.string.crumb_selected_suffix) else "",
             )
+        }
+    }
+
+    internal fun attachmentCard(activity: Activity, diagnostics: CrumbDiagnosticsSnapshot): LinearLayout {
+        val appVersion = runCatching {
+            val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
+            val build = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.longVersionCode
+            } else {
+                @Suppress("DEPRECATION") info.versionCode.toLong()
+            }
+            "${info.versionName ?: activity.getString(R.string.crumb_unavailable)} ($build)"
+        }.getOrDefault(activity.getString(R.string.crumb_unavailable))
+        val unavailableCount = listOf(
+            diagnostics.cpuUsagePercent,
+            diagnostics.residentMemoryBytes,
+            diagnostics.physicalFootprintBytes,
+            diagnostics.network.healthCheck,
+        ).count { it == null }
+        // Built as data first so the title counts the rows that are actually
+        // listed, as on iOS.
+        val rows = listOf(
+            activity.getString(R.string.crumb_app_release) to appVersion,
+            activity.getString(R.string.crumb_screen) to (
+                diagnostics.screenContext?.let { runCatching { org.json.JSONObject(it).getString("name") }.getOrNull() }
+                    ?: diagnostics.location
+                ),
+            activity.getString(R.string.crumb_device_and_os) to
+                "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}",
+            activity.getString(R.string.crumb_app_logs) to activity.getString(R.string.crumb_app_provided_only),
+            activity.getString(R.string.crumb_not_available) to
+                activity.resources.getQuantityString(R.plurals.crumb_items, unavailableCount, unavailableCount),
+        )
+        return verticalLayout(activity).apply {
+            addView(View(activity).apply {
+                setBackgroundColor(CrumbDesign.DIVIDER)
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, CrumbDesign.BORDER_HAIRLINE)))
+            addView(CrumbDesign.sectionLabel(
+                activity,
+                activity.resources.getQuantityString(R.plurals.crumb_whats_attached_items, rows.size, rows.size),
+            ).withMargins(activity, top = CrumbDesign.SPACE_SECTION, bottom = CrumbDesign.SPACE_COMPACT))
+            rows.forEachIndexed { index, (title, value) ->
+                addAttachmentRow(activity, this, title, value, isLast = index == rows.lastIndex)
+            }
         }
     }
 

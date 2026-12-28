@@ -47,6 +47,8 @@ Semantic Versioning while the public API is released.
 
 ### Fixed
 
+- Android: the review step always said "22 items" were attached. It now counts
+  the rows it lists, as on iOS.
 - iOS: on-device sanitization compiled its redaction patterns again for every
   value. They are now compiled once per process, which shortens log collection,
   screen-context updates, and saving and recovering JavaScript failures. The
