@@ -321,20 +321,32 @@ function truncateString(value: string): string {
     : `${value.slice(0, MAXIMUM_STRING_LENGTH)}…`;
 }
 
+/** Reads only as far as the limit: a host may log a string of any length, and
+ *  this runs on its JavaScript thread. */
 function truncateUtf8(value: string, maximumBytes: number): string {
-  if (byteLength(value) <= maximumBytes) return value;
+  // No UTF-16 code unit is counted as more than four bytes.
+  if (value.length * 4 <= maximumBytes) return value;
 
-  let low = 0;
-  let high = value.length;
-  while (low < high) {
-    const middle = Math.ceil((low + high) / 2);
-    if (byteLength(value.slice(0, middle)) <= maximumBytes - 3) {
-      low = middle;
+  let bytes = 0;
+  let end = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code <= 0x7f) {
+      bytes += 1;
+    } else if (code <= 0x7ff) {
+      bytes += 2;
+    } else if (code >= 0xd800 && code <= 0xdbff) {
+      const next = value.charCodeAt(index + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) index += 1;
+      bytes += 4;
     } else {
-      high = middle - 1;
+      bytes += 3;
     }
+    if (bytes > maximumBytes) return `${value.slice(0, end)}…`;
+    // Leaves room for the three-byte ellipsis.
+    if (bytes <= maximumBytes - 3) end = index + 1;
   }
-  return `${value.slice(0, low)}…`;
+  return value;
 }
 
 function byteLength(value: string): number {
