@@ -13,6 +13,13 @@ declare const __DEV__: boolean | undefined;
 const DEFAULT_MAXIMUM_BREADCRUMBS = 32;
 const DEFAULT_MAXIMUM_BREADCRUMB_BYTES = 16_384;
 const MAXIMUM_BREADCRUMB_MESSAGE_BYTES = 2_048;
+/** Serialized size of a breadcrumb whose text fields are all empty. */
+const MINIMUM_BREADCRUMB_BYTES = JSON.stringify({
+  timestamp: new Date(0).toISOString(),
+  source: '',
+  category: '',
+  message: '',
+}).length;
 const MAXIMUM_CRASH_TYPE_BYTES = 128;
 const MAXIMUM_CRASH_MESSAGE_BYTES = 4_000;
 const MAXIMUM_CRASH_STACK_BYTES = 16_384;
@@ -586,9 +593,12 @@ function captureBreadcrumbs(maximumBytes: number): Array<{
     category: string;
     message: string;
   }> = [];
+  const budget = Math.min(state.maximumBreadcrumbBytes, maximumBytes);
   let bytes = 0;
   for (let index = entries.length - 1; index >= 0; index -= 1) {
     if (selected.length >= state.maximumBreadcrumbs) break;
+    // A smaller, older log may still fit until not even an empty one can.
+    if (bytes + MINIMUM_BREADCRUMB_BYTES > budget) break;
     const entry = entries[index];
     if (!entry) continue;
     const breadcrumb = {
@@ -602,12 +612,7 @@ function captureBreadcrumbs(maximumBytes: number): Array<{
       ),
     };
     const breadcrumbBytes = byteLength(JSON.stringify(breadcrumb));
-    if (
-      bytes + breadcrumbBytes >
-      Math.min(state.maximumBreadcrumbBytes, maximumBytes)
-    ) {
-      continue;
-    }
+    if (bytes + breadcrumbBytes > budget) continue;
     selected.push(breadcrumb);
     bytes += breadcrumbBytes;
   }
@@ -782,12 +787,15 @@ function makeRecordId(): string {
 
 function truncateUtf8(value: string, maximumBytes: number): string {
   if (byteLength(value) <= maximumBytes) return value;
-  let result = '';
+  const contentBytes = maximumBytes - byteLength('…');
+  let bytes = 0;
+  let end = 0;
   for (const character of value) {
-    if (byteLength(`${result}${character}…`) > maximumBytes) break;
-    result += character;
+    bytes += byteLength(character);
+    if (bytes > contentBytes) break;
+    end += character.length;
   }
-  return `${result}…`;
+  return `${value.slice(0, end)}…`;
 }
 
 function byteLength(value: string): number {
