@@ -75,13 +75,18 @@ class CrumbJavaScriptCrashStore internal constructor(
         }
         return runCatching {
             if (!root.exists() && !root.mkdirs() && !root.isDirectory) return false
-            val existing = readAll()
-            val match = existing.firstOrNull { it.record.fingerprint == incoming.fingerprint }
-            if (match != null) {
-                val merged = merge(match.record, incoming)
+            // Sanitizing a pending record is slow, so only one this failure merges into is loaded.
+            val existing = readAll { json ->
+                val pending = validate(json)
+                PendingRecord(if (pending.fingerprint == incoming.fingerprint) load(pending) else null)
+            }
+            val match = existing.firstOrNull { it.value.match != null }
+            val matched = match?.value?.match
+            if (match != null && matched != null) {
+                val merged = merge(matched, incoming)
                 val otherBytes = existing.filter { it.file != match.file }.sumOf { it.file.length() }
                 val mergedBytes = encodeFitting(merged, limits.maximumTotalBytes - otherBytes) ?: return false
-                write(File(root, "${match.record.recordId}.json"), mergedBytes)
+                write(File(root, "${matched.recordId}.json"), mergedBytes)
                 true
             } else {
                 val total = existing.sumOf { it.file.length() }
@@ -119,15 +124,15 @@ class CrumbJavaScriptCrashStore internal constructor(
         if (!validLimits()) return emptyList()
         if (!root.exists() && !root.mkdirs() && !root.isDirectory) return emptyList()
         val byFingerprint = linkedMapOf<String, Pair<File, CrumbJavaScriptCrash>>()
-        readAll().forEach { entry ->
-            val previous = byFingerprint[entry.record.fingerprint]
+        readAll { load(validate(it)) }.forEach { entry ->
+            val previous = byFingerprint[entry.value.fingerprint]
             if (previous == null) {
-                byFingerprint[entry.record.fingerprint] = entry.file to entry.record
+                byFingerprint[entry.value.fingerprint] = entry.file to entry.value
             } else {
-                val merged = merge(previous.second, entry.record)
+                val merged = merge(previous.second, entry.value)
                 runCatching { write(previous.first, encode(merged).toByteArray(StandardCharsets.UTF_8)) }
                 entry.file.delete()
-                byFingerprint[entry.record.fingerprint] = previous.first to merged
+                byFingerprint[entry.value.fingerprint] = previous.first to merged
             }
         }
         return byFingerprint.values
@@ -135,19 +140,28 @@ class CrumbJavaScriptCrashStore internal constructor(
             .sortedWith { left, right -> left.occurredAt.compareTo(right.occurredAt) }
     }
 
+    /** IDs from file names only. No record is opened, so a listed one can still turn out to be corrupt. */
+    internal fun pendingRecordIds(): List<String> = synchronized(STORAGE_LOCK) {
+        root.list().orEmpty()
+            .filter { it.endsWith(".json") }
+            .map { it.removeSuffix(".json") }
+            .filter(RECORD_ID_PATTERN::matches)
+    }
+
     fun remove(recordId: String): Boolean = synchronized(STORAGE_LOCK) {
         if (!recordId.matches(RECORD_ID_PATTERN)) return false
         return File(root, "$recordId.json").takeIf(File::isFile)?.delete() == true
     }
 
-    private fun readAll(): List<Entry> = root.listFiles()
+    /** Deletes every file that [read] throws on, so a corrupt record never keeps a slot. */
+    private fun <T : Any> readAll(read: (JSONObject) -> T): List<Entry<T>> = root.listFiles()
         ?.filter { it.isFile && it.extension == "json" }
         ?.mapNotNull { file ->
             if (!file.nameWithoutExtension.matches(RECORD_ID_PATTERN)) {
                 if (file.name.startsWith(".tmp-")) file.delete()
                 return@mapNotNull null
             }
-            val parsed = runCatching { parse(file.readText()) }.getOrNull()
+            val parsed = runCatching { read(JSONObject(file.readText())) }.getOrNull()
             if (parsed == null) {
                 file.delete()
                 null
@@ -157,8 +171,11 @@ class CrumbJavaScriptCrashStore internal constructor(
         }
         .orEmpty()
 
-    private fun parse(json: String): CrumbJavaScriptCrash? = runCatching {
-        val objectValue = JSONObject(json)
+    private fun parse(json: String): CrumbJavaScriptCrash? =
+        runCatching { load(validate(JSONObject(json))) }.getOrNull()
+
+    /** Every check that decides whether a record is corrupt, without the cost of sanitizing it. */
+    private fun validate(objectValue: JSONObject): ValidRecord {
         require(objectValue.optString("schema_version") == "1.0")
         val recordId = objectValue.optString("record_id")
         val fingerprint = objectValue.optString("fingerprint").lowercase(Locale.ROOT)
@@ -168,9 +185,7 @@ class CrumbJavaScriptCrashStore internal constructor(
         require(fingerprint.matches(FINGERPRINT_PATTERN))
         require(source in setOf("javascript", "native_termination_wrapper"))
         require(kind in setOf("exception", "unhandled_rejection", "native_termination_wrapper"))
-        val type = sanitizeText(objectValue.optString("type")).trim().bounded(128)
-        val message = sanitizeText(objectValue.optString("message")).trim().bounded(4_000)
-        require(type.isNotEmpty() && message.isNotEmpty())
+        require(hasText(objectValue.optString("type")) && hasText(objectValue.optString("message")))
         val occurredAt = Instant.parse(objectValue.optString("occurred_at"))
         val releaseObject = objectValue.optJSONObject("release")
         val release = CrumbJavaScriptCrashRelease(
@@ -178,6 +193,14 @@ class CrumbJavaScriptCrashStore internal constructor(
             nativeBuild = releaseObject.optionalString("native_build")?.bounded(64),
             bundleVersion = releaseObject.optionalString("bundle_version")?.bounded(128),
         )
+        return ValidRecord(objectValue, recordId, fingerprint, source, kind, occurredAt, release)
+    }
+
+    private fun load(valid: ValidRecord): CrumbJavaScriptCrash {
+        val objectValue = valid.json
+        val type = sanitizeText(objectValue.optString("type")).trim().bounded(128)
+        val message = sanitizeText(objectValue.optString("message")).trim().bounded(4_000)
+        require(type.isNotEmpty() && message.isNotEmpty())
         val stack = if (objectValue.has("stack") && !objectValue.isNull("stack")) {
             sanitizeText(objectValue.optString("stack"), preserveNewlines = true)
                 .trim()
@@ -200,25 +223,28 @@ class CrumbJavaScriptCrashStore internal constructor(
         val context = CrumbCustomContextSanitizer.sanitize(
             CrumbCustomContextOptions(values = rawContext, allowedKeys = rawContext.keys),
         )
-        CrumbJavaScriptCrash(
-            recordId = recordId,
-            fingerprint = fingerprint,
-            source = source,
-            kind = kind,
+        return CrumbJavaScriptCrash(
+            recordId = valid.recordId,
+            fingerprint = valid.fingerprint,
+            source = valid.source,
+            kind = valid.kind,
             type = type,
             message = message,
             stack = stack,
-            occurredAt = occurredAt,
-            release = release,
+            occurredAt = valid.occurredAt,
+            release = valid.release,
             breadcrumbs = breadcrumbs,
             context = context,
-            isFatal = objectValue.optBoolean("is_fatal", false) || source == "native_termination_wrapper",
+            isFatal = objectValue.optBoolean("is_fatal", false) || valid.source == "native_termination_wrapper",
             nativeTerminationWrapperObserved = objectValue.optBoolean(
                 "native_termination_wrapper_observed",
                 false,
-            ) || source == "native_termination_wrapper",
+            ) || valid.source == "native_termination_wrapper",
         ).also { it.failureContext = CrumbJavaScriptFailureContext.decode(objectValue.optJSONObject("failure_context")) }
-    }.getOrNull()
+    }
+
+    /** False exactly when sanitizing and trimming [value] would leave nothing. */
+    private fun hasText(value: String): Boolean = value.any { !it.isWhitespace() && !it.isISOControl() }
 
     private fun boundedBreadcrumbs(array: JSONArray?): List<CrumbJavaScriptBreadcrumb> {
         if (array == null || limits.maximumBreadcrumbs == 0) return emptyList()
@@ -356,7 +382,20 @@ class CrumbJavaScriptCrashStore internal constructor(
     private fun sanitizeText(value: String, preserveNewlines: Boolean = false): String =
         CrumbFailureText.sanitize(value, preserveNewlines)
 
-    private class Entry(val file: File, val record: CrumbJavaScriptCrash)
+    private class Entry<T>(val file: File, val value: T)
+
+    /** A valid stored record; [match] is loaded only when the incoming failure merges into it. */
+    private class PendingRecord(val match: CrumbJavaScriptCrash?)
+
+    private class ValidRecord(
+        val json: JSONObject,
+        val recordId: String,
+        val fingerprint: String,
+        val source: String,
+        val kind: String,
+        val occurredAt: Instant,
+        val release: CrumbJavaScriptCrashRelease,
+    )
 
     private companion object {
         val STORAGE_LOCK = Any()

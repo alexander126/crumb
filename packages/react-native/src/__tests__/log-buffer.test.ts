@@ -205,3 +205,86 @@ describe('metadata serialization failures', () => {
     expect(message).toContain('"count":2');
   });
 });
+
+describe('oversized messages', () => {
+  const MAXIMUM_ENTRY_BYTES = 16_384;
+
+  beforeEach(() => {
+    clearLogs();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    clearLogs();
+  });
+
+  function capturedMessage(message: string): string | undefined {
+    clearLogs();
+    writeLog('info', message);
+    return snapshotLogEntries().at(-1)?.message;
+  }
+
+  /** The documented rule, stated directly: the longest run of whole characters
+   *  that leaves room for the ellipsis. An unpaired high surrogate counts as
+   *  four bytes and an unpaired low surrogate as three. */
+  function expectedMessage(message: string): string {
+    const widths = Array.from(message, (character) => {
+      const code = character.codePointAt(0) ?? 0;
+      if (code <= 0x7f) return 1;
+      if (code <= 0x7ff) return 2;
+      if (code > 0xffff || (code >= 0xd800 && code <= 0xdbff)) return 4;
+      return 3;
+    });
+    const total = widths.reduce((sum, width) => sum + width, 0);
+    if (total <= MAXIMUM_ENTRY_BYTES) return message;
+
+    let bytes = 0;
+    let kept = '';
+    for (const [index, character] of Array.from(message).entries()) {
+      bytes += widths[index] ?? 0;
+      if (bytes > MAXIMUM_ENTRY_BYTES - 3) break;
+      kept += character;
+    }
+    return `${kept}…`;
+  }
+
+  it.each([
+    ['ASCII', 'a'],
+    ['two-byte', 'é'],
+    ['CJK', '漢'],
+    ['emoji', '😀'],
+    ['an unpaired high surrogate', '\ud83d'],
+    ['an unpaired low surrogate', '\ude00'],
+  ])('keeps the same prefix when %s crosses the limit', (_name, character) => {
+    for (let room = 0; room <= 9; room += 1) {
+      const prefix = 'x'.repeat(MAXIMUM_ENTRY_BYTES - room);
+      for (const message of [
+        prefix + character,
+        prefix + character.repeat(4),
+        `${prefix}${character}user@example.com`,
+      ]) {
+        expect(capturedMessage(message)).toBe(expectedMessage(message));
+      }
+    }
+  });
+
+  /**
+   * The defect this fixes: every character was measured, repeatedly, before
+   * all but the first 16 KB were discarded, so one large string blocked the
+   * host's JavaScript thread in proportion to its length.
+   */
+  it('does not read a large string past the part it keeps', () => {
+    const message = 'a'.repeat(1_000_000);
+    const read = jest.spyOn(String.prototype, 'charCodeAt');
+
+    writeLog('info', message);
+
+    const reads = read.mock.calls.length;
+    read.mockRestore();
+    expect(reads).toBeGreaterThan(0);
+    expect(reads).toBeLessThan(MAXIMUM_ENTRY_BYTES * 4);
+    expect(snapshotLogEntries().at(-1)?.message).toBe(
+      `${'a'.repeat(MAXIMUM_ENTRY_BYTES - 3)}…`
+    );
+  });
+});

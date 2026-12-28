@@ -41,6 +41,53 @@ Semantic Versioning while the public API is released.
   next step pointing to the project's Integrations page; setup writes no
   tracker choice or credential locally.
 
+### Fixed
+
+- iOS: on-device sanitization compiled its redaction patterns again for every
+  value. They are now compiled once per process, which shortens log collection,
+  screen-context updates, and saving and recovering JavaScript failures. The
+  patterns, their order and what they redact are unchanged.
+- iOS: redacting email addresses now takes time proportional to the text. A long
+  unbroken token, such as a percent-encoded payload in a log or description,
+  could take seconds. The same characters are redacted as before, except that a
+  top-level domain of more than about 333,000 letters no longer stops email
+  redaction for the rest of the text.
+- Android: moving between Activities no longer restarts an upload. Every change
+  of Activity, and every rotation that recreates one, was treated as leaving the
+  application: it cancelled the upload in progress, which then began again from
+  the first byte, and it sent every permanently rejected report again. Delivery
+  now stops when the last started Activity stops, so it also continues while the
+  application is visible behind a permission prompt or in picture-in-picture.
+- iOS and Android: the SDK sanitized the whole custom context again each time it
+  read its settings, which happens on every display frame with rendering
+  diagnostics on and on every React Native log entry. The context is now
+  sanitized once per configuration. The workspace policy is still evaluated on
+  every read.
+- React Native: with `diagnostics.javascriptCrashCapture` enabled, recording a
+  JavaScript failure could block the JavaScript thread for seconds when the
+  stack, the message, or buffered logs were longer than their capture limits.
+  Truncation now takes time proportional to the text. Captured records are
+  unchanged.
+- Android and React Native: redacting email addresses now takes time
+  proportional to the text. A long unbroken token, such as a percent-encoded
+  payload in a log or description, could take seconds. The same characters are
+  redacted as before.
+- A queued report that the server keeps rejecting with a retryable error no
+  longer holds back the reports queued after it. It is retried after them, so
+  delivery is oldest first only while no report has been rejected that way.
+- Android: a screenshot of a photo-like screen could take about a second to
+  encode, and the reporter could not send until it finished. Opaque screenshots
+  now use a faster lossless PNG encoder. The pixels, dimensions, byte limit and
+  masking are unchanged. These files are RGB instead of RGBA, and their size can
+  differ slightly.
+- iOS and Android: saving a React Native JavaScript failure sanitized every
+  failure still waiting on the device again, while the JavaScript thread waited.
+  Only a pending failure that the new one merges into is now sanitized again.
+  Limits, merging and the removal of corrupt files are unchanged.
+- iOS and Android: with a full report queue, every launch read and sanitized all
+  pending React Native JavaScript failures while `Crumb.start` waited, although
+  none could be queued. They are now left untouched until the queue has room.
+
 ## [0.0.1-rc.8] - Candidate
 
 See the [rc.8 release notes](docs/releases/0.0.1-rc.8.md). Publication and final

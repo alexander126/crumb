@@ -104,9 +104,15 @@ package final class CrumbJavaScriptCrashStore: @unchecked Sendable {
 
         do {
             try prepareRoot()
-            let existing = try readAllLocked()
-            if let match = existing.first(where: { $0.record.fingerprint == record.fingerprint }) {
-                let merged = merge(match.record, record)
+            // Sanitizing a pending record is slow, so only one this failure merges into is loaded.
+            let existing = try readAllLocked { raw -> PendingRecord? in
+                guard raw.fingerprint.lowercased() == record.fingerprint else {
+                    return validatedDate(raw).map { _ in PendingRecord(match: nil) }
+                }
+                return normalize(raw).map { PendingRecord(match: $0) }
+            }
+            if let match = existing.first(where: { $0.value.match != nil }), let matched = match.value.match {
+                let merged = merge(matched, record)
                 let otherBytes = existing.reduce(0) { total, item in
                     total + (item.url == match.url ? 0 : (try? item.url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
                 }
@@ -133,26 +139,36 @@ package final class CrumbJavaScriptCrashStore: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard validLimits(), (try? prepareRoot()) != nil,
-              let entries = try? readAllLocked() else {
+              let entries = try? readAllLocked(normalize) else {
             return []
         }
 
         var byFingerprint: [String: (url: URL, record: CrumbJavaScriptCrash)] = [:]
-        for entry in entries {
-            if let prior = byFingerprint[entry.record.fingerprint] {
-                let merged = merge(prior.record, entry.record)
-                byFingerprint[entry.record.fingerprint] = (prior.url, merged)
+        for (url, record) in entries {
+            if let prior = byFingerprint[record.fingerprint] {
+                let merged = merge(prior.record, record)
+                byFingerprint[record.fingerprint] = (prior.url, merged)
                 if let data = try? encoded(merged) {
                     try? write(data, to: prior.url)
-                    try? fileManager.removeItem(at: entry.url)
+                    try? fileManager.removeItem(at: url)
                 }
             } else {
-                byFingerprint[entry.record.fingerprint] = entry
+                byFingerprint[record.fingerprint] = (url, record)
             }
         }
         return byFingerprint.values
             .map(\.record)
             .sorted { $0.occurredAt < $1.occurredAt }
+    }
+
+    /// IDs from file names only. No record is opened, so a listed one can still turn out to be corrupt.
+    package func pendingRecordIDs() -> [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return ((try? fileManager.contentsOfDirectory(atPath: rootURL.path)) ?? [])
+            .filter { $0.hasSuffix(".json") }
+            .map { String($0.dropLast(5)) }
+            .filter(validRecordID)
     }
 
     @discardableResult
@@ -171,15 +187,29 @@ package final class CrumbJavaScriptCrashStore: @unchecked Sendable {
         }
     }
 
-    private func normalize(_ raw: RawRecord) -> CrumbJavaScriptCrash? {
+    /// Every check that decides whether a record is corrupt, without the cost of sanitizing it.
+    /// Returns when the failure occurred, or `nil` for a corrupt record.
+    private func validatedDate(_ raw: RawRecord) -> Date? {
         guard raw.schemaVersion == "1.0",
               validRecordID(raw.recordID),
               raw.fingerprint.range(of: "^[A-Fa-f0-9]{16}$", options: .regularExpression) != nil,
               ["javascript", "native_termination_wrapper"].contains(raw.source),
               ["exception", "unhandled_rejection", "native_termination_wrapper"].contains(raw.kind),
-              let occurredAt = parseDate(raw.occurredAt) else {
+              hasText(raw.type), hasText(raw.message) else {
             return nil
         }
+        return parseDate(raw.occurredAt)
+    }
+
+    /// False exactly when sanitizing and trimming `value` would leave nothing.
+    private func hasText(_ value: String) -> Bool {
+        value.unicodeScalars.contains { scalar in
+            scalar.value > 0x1F && scalar.value != 0x7F && !CharacterSet.whitespacesAndNewlines.contains(scalar)
+        }
+    }
+
+    private func normalize(_ raw: RawRecord) -> CrumbJavaScriptCrash? {
+        guard let occurredAt = validatedDate(raw) else { return nil }
 
         let type = bounded(CrumbLogSanitizer.sanitize(raw.type).trimmingCharacters(in: .whitespacesAndNewlines), maximumBytes: 128)
         let message = bounded(CrumbLogSanitizer.sanitize(raw.message).trimmingCharacters(in: .whitespacesAndNewlines), maximumBytes: 4_000)
@@ -278,7 +308,8 @@ package final class CrumbJavaScriptCrashStore: @unchecked Sendable {
         )
     }
 
-    private func readAllLocked() throws -> [(url: URL, record: CrumbJavaScriptCrash)] {
+    /// Deletes every file that `load` rejects, so a corrupt record never keeps a slot.
+    private func readAllLocked<Value>(_ load: (RawRecord) -> Value?) throws -> [(url: URL, value: Value)] {
         let urls = try fileManager.contentsOfDirectory(
             at: rootURL,
             includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],
@@ -293,8 +324,8 @@ package final class CrumbJavaScriptCrashStore: @unchecked Sendable {
                 let data = try Data(contentsOf: url, options: [.mappedIfSafe])
                 guard data.count <= limits.maximumRecordBytes else { throw StoreError.corrupt }
                 let raw = try decoder.decode(RawRecord.self, from: data)
-                guard let record = normalize(raw) else { throw StoreError.corrupt }
-                return (url, record)
+                guard let value = load(raw) else { throw StoreError.corrupt }
+                return (url, value)
             } catch {
                 try? fileManager.removeItem(at: url)
                 return nil
@@ -397,6 +428,11 @@ package final class CrumbJavaScriptCrashStore: @unchecked Sendable {
     }
 
     private enum StoreError: Error { case corrupt }
+
+    /// A valid stored record. `match` is loaded only when the incoming failure merges into it.
+    private struct PendingRecord {
+        let match: CrumbJavaScriptCrash?
+    }
 
     private struct RawRecord: Codable {
         let schemaVersion: String

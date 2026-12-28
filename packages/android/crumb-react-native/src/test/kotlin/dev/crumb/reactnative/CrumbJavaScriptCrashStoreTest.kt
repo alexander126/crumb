@@ -207,6 +207,102 @@ class CrumbJavaScriptCrashStoreTest {
         } finally { root.deleteRecursively() }
     }
 
+    /**
+     * `record` runs on the JavaScript thread, so it must not pay to sanitize every pending failure
+     * the way `records()` does. The bound is relative: both run on the same store and machine.
+     */
+    @Test
+    fun recordingDoesNotReloadEveryPendingFailure() {
+        val root = temporaryRoot()
+        try {
+            val store = CrumbJavaScriptCrashStore(root)
+            val message = "GET /v1/orders?page=3 status 200 token=abc123 ".repeat(80)
+            repeat(49) { assertTrue(store.record(pendingJson(it, message = message))) }
+
+            fun fastest(body: () -> Unit): Long = (0 until 5).minOf {
+                val start = System.nanoTime()
+                body()
+                System.nanoTime() - start
+            }
+            val loadingAll = fastest { assertEquals(49, store.records().size) }
+            val recording = fastest {
+                assertTrue(store.record(pendingJson(49, message = message)))
+                assertTrue(store.remove(pendingId(49)))
+            }
+            assertTrue("record took $recording ns, loading every record $loadingAll ns", recording < loadingAll / 3)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun recordingRemovesEveryKindOfCorruptFileSoNoneKeepsASlot() {
+        val valid = pendingJson(1)
+        val corrupt = mapOf(
+            "truncated" to valid.take(valid.length / 2),
+            "empty" to "",
+            "schema" to valid.replace("\"1.0\"", "\"2.0\""),
+            "record ID" to valid.replace(pendingId(1), "short"),
+            "fingerprint" to valid.replace(pendingFingerprint(1), "not-hex"),
+            "source" to valid.replace("\"source\": \"javascript\"", "\"source\": \"other\""),
+            "kind" to valid.replace("\"exception\"", "\"other\""),
+            "date" to valid.replace("2026-09-02T12:00:00Z", "yesterday"),
+            "blank type" to valid.replace("\"TypeError\"", "\" \""),
+            "blank message" to valid.replace("\"JS exploded\"", "\"\""),
+            "control-only message" to valid.replace("\"JS exploded\"", "\" \\u0007\\u007f\\n\""),
+        )
+        corrupt.forEach { (name, contents) ->
+            assertTrue(name, contents != valid)
+            val root = temporaryRoot()
+            try {
+                val file = File(root, "${pendingId(1)}.json").apply { writeText(contents) }
+                // The only slot is free again as soon as the corrupt file is gone.
+                val store = CrumbJavaScriptCrashStore(root, CrumbJavaScriptCrashStoreLimits(maximumRecords = 1))
+                assertTrue(name, store.record(pendingJson(2)))
+                assertFalse(name, file.exists())
+                assertEquals(name, listOf(pendingId(2)), store.records().map { it.recordId })
+            } finally {
+                root.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    fun mergesIntoOnlyTheMatchingRecordAmongManyAndSeesEditsFromAnotherStore() {
+        val root = temporaryRoot()
+        try {
+            val store = CrumbJavaScriptCrashStore(root)
+            val other = CrumbJavaScriptCrashStore(root)
+            repeat(6) { assertTrue((if (it % 2 == 0) store else other).record(pendingJson(it))) }
+            fun contents() = requireNotNull(root.listFiles()).associate { it.name to it.readText() }
+            val before = contents()
+            assertTrue(store.record(recordJson(
+                recordId = "jsc_AAAAAAAAAAAAAAAA", fingerprint = pendingFingerprint(3).uppercase(),
+                source = "native_termination_wrapper", kind = "native_termination_wrapper",
+            )))
+            val after = contents()
+            assertEquals(before.keys, after.keys)
+            assertEquals(setOf("${pendingId(3)}.json"), before.keys.filter { before[it] != after[it] }.toSet())
+            assertTrue(store.records().single { it.recordId == pendingId(3) }.nativeTerminationWrapperObserved)
+
+            // Nothing is remembered between calls: a record removed elsewhere is recorded anew.
+            assertTrue(other.remove(pendingId(4)))
+            assertTrue(store.record(pendingJson(7, fingerprint = pendingFingerprint(4))))
+            assertTrue(store.records().any { it.recordId == pendingId(7) })
+            assertEquals(6, store.records().size)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    private fun pendingId(index: Int) = "jsc_%032d".format(index)
+    private fun pendingFingerprint(index: Int) = "%015xf".format(index)
+    private fun pendingJson(
+        index: Int,
+        fingerprint: String = pendingFingerprint(index),
+        message: String = "JS exploded",
+    ) = recordJson(recordId = pendingId(index), fingerprint = fingerprint, message = message)
+
     private fun failureContext() = CrumbJavaScriptFailureContext(
         1_788_350_400_000, "SyntheticApp", 777, 0.0, 12_000_000, 12, "nominal", "reachable", "wifi", false, false,
         screenContext = """{"name":"Checkout","route":["Shop","Checkout"],"source":"react_navigation"}""",

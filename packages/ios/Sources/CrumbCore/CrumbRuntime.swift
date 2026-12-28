@@ -26,14 +26,20 @@ final class CrumbRuntime: @unchecked Sendable {
     static let shared = CrumbRuntime()
 
     private let lock = NSLock()
-    private var configuration: CrumbConfiguration?
+    private var configuration: CrumbConfiguration? {
+        didSet { sanitizedContext = nil }
+    }
+    // The host's context values after sanitization, which is the slow part of
+    // reading the settings. They depend on the configuration alone. Which of
+    // them a report may carry is decided again on every read.
+    private var sanitizedContext: [String: String]?
     private var screenContext: CrumbScreenContext?
     private var workspacePolicy: CrumbWorkspacePolicy?
     private var highestWorkspacePolicyVersionByScope: [String: Int] = [:]
     private var policyStatus: CrumbPolicyStatus = .notFetched
     private var stackProvider: CrumbNativeStackProvider?
 
-    private init() {}
+    init() {}
 
     func start(_ configuration: CrumbConfiguration) throws {
         try Self.validate(configuration)
@@ -306,8 +312,17 @@ final class CrumbRuntime: @unchecked Sendable {
             for: configuration,
             workspacePolicy: workspacePolicy,
             status: status,
-            now: now
+            now: now,
+            contextValue: { sanitizedContextValues(for: configuration)[$0] }
         )
+    }
+
+    /// Called with the lock held, and only once context may be reported.
+    private func sanitizedContextValues(for configuration: CrumbConfiguration) -> [String: String] {
+        if let sanitizedContext { return sanitizedContext }
+        let values = CrumbCustomContextSanitizer.sanitizedValues(configuration.customContext)
+        sanitizedContext = values
+        return values
     }
 
     private static func validHTTPURL(_ url: URL) -> Bool {
