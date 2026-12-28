@@ -13,6 +13,38 @@ import android.widget.TextView
 import dev.crumb.core.CrumbTheme
 
 internal object CrumbDesign {
+    // Layout tokens in dp. docs/design-system.md explains when to use each one,
+    // and CrumbDesign.swift holds the same values for iOS.
+    const val SPACE_PAGE = 20
+    const val SPACE_SECTION = 16
+    const val SPACE_INSET = 16
+    const val SPACE_ROW = 12
+    const val SPACE_COMPACT = 8
+    const val SPACE_TIGHT = 4
+    const val RADIUS_THUMBNAIL = 8
+    const val RADIUS_CONTROL = 12
+    const val RADIUS_CARD = 14
+    const val RADIUS_PROMPT = 20
+    const val RADIUS_SHEET = 28
+    const val RADIUS_PILL = 99
+    const val BORDER_HAIRLINE = 1
+    const val BORDER_FOCUS = 2
+    /** Smallest area a person can reliably hit. */
+    const val TAP_TARGET = 48
+    const val PRIMARY_ACTION = 52
+    /** Icons are 24 dp inside a [TAP_TARGET]. */
+    const val ICON = 24
+    const val STATUS_DOT = 8
+    // Type scale in sp, so text follows the device's font size.
+    const val TEXT_CAPTION = 12f
+    const val TEXT_LABEL = 14f
+    const val TEXT_BODY = 16f
+    const val TEXT_TITLE = 20f
+    const val TEXT_DISPLAY = 24f
+
+    /** Text on [ACTION_FILL]. White on jade is too faint to read. */
+    val ON_ACTION = 0xFF062A21.toInt()
+
     var INK = 0xFF16181D.toInt()
         private set
     var ACCENT = 0xFF0FB489.toInt()
@@ -91,9 +123,9 @@ internal object CrumbDesign {
     fun rounded(
         context: Context,
         fill: Int,
-        radius: Int = 14,
+        radius: Int = RADIUS_CARD,
         stroke: Int = DIVIDER,
-        strokeWidth: Int = 1,
+        strokeWidth: Int = BORDER_HAIRLINE,
     ) = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
         setColor(fill)
@@ -101,34 +133,34 @@ internal object CrumbDesign {
         if (strokeWidth > 0) setStroke(dp(context, strokeWidth), stroke)
     }
 
+    /** Names a card. Sentence case and secondary text keep it readable. */
     fun sectionLabel(context: Context, value: String) = TextView(context).apply {
-        text = value.uppercase()
-        textSize = 12f
-        setTextColor(MUTED_TEXT)
-        setTypeface(typeface, Typeface.BOLD)
-        letterSpacing = 0.04f
+        text = value
+        textSize = TEXT_CAPTION
+        setTextColor(SECONDARY_TEXT)
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
 
     fun stylePrimaryButton(context: Context, button: Button, title: String) {
         button.text = title
         button.isAllCaps = false
-        button.textSize = 15f
+        button.textSize = TEXT_BODY
         button.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         button.setTextColor(ColorStateList(
             arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
-            intArrayOf(TERTIARY_TEXT, Color.WHITE),
+            intArrayOf(TERTIARY_TEXT, ON_ACTION),
         ))
         button.gravity = Gravity.CENTER
-        button.minHeight = dp(context, 50)
+        button.minHeight = dp(context, PRIMARY_ACTION)
         button.backgroundTintList = null
         button.background = StateListDrawable().apply {
             addState(
                 intArrayOf(-android.R.attr.state_enabled),
-                rounded(context, MUTED_SURFACE, radius = 99, strokeWidth = 0),
+                rounded(context, MUTED_SURFACE, radius = RADIUS_PILL, strokeWidth = 0),
             )
             addState(
                 intArrayOf(),
-                rounded(context, ACTION_FILL, radius = 99, strokeWidth = 0),
+                rounded(context, ACTION_FILL, radius = RADIUS_PILL, strokeWidth = 0),
             )
         }
     }

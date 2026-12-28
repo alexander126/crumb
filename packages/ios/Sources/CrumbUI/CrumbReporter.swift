@@ -288,15 +288,20 @@ private final class ShakePromptViewController: UIViewController {
         let card = UIStackView()
         card.axis = .horizontal
         card.alignment = .center
-        card.spacing = 13
-        card.layoutMargins = UIEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
+        card.spacing = CrumbDesign.Spacing.row
+        card.layoutMargins = UIEdgeInsets(
+            top: CrumbDesign.Spacing.inset,
+            left: CrumbDesign.Spacing.inset,
+            bottom: CrumbDesign.Spacing.inset,
+            right: CrumbDesign.Spacing.inset
+        )
         card.isLayoutMarginsRelativeArrangement = true
         let surface = CrumbGlassSurfaceView(
             fallbackColor: CrumbDesign.Color.canvas.withAlphaComponent(0.94),
             isInteractive: true,
             showsFallbackShadow: true
         )
-        surface.layer.cornerRadius = 20
+        surface.layer.cornerRadius = CrumbDesign.Radius.prompt
         surface.layer.cornerCurve = .continuous
         surface.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(surface)
@@ -312,14 +317,14 @@ private final class ShakePromptViewController: UIViewController {
         let mark = CrumbMarkView(showsTile: true)
         mark.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            mark.widthAnchor.constraint(equalToConstant: 42),
-            mark.heightAnchor.constraint(equalToConstant: 42)
+            mark.widthAnchor.constraint(equalToConstant: CrumbDesign.Size.tapTarget),
+            mark.heightAnchor.constraint(equalToConstant: CrumbDesign.Size.tapTarget)
         ])
         card.addArrangedSubview(mark)
 
         let copy = UIStackView()
         copy.axis = .vertical
-        copy.spacing = 2
+        copy.spacing = CrumbDesign.Spacing.tight
         copy.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         titleLabel.text = crumbLocalized("Report a problem?")
@@ -374,8 +379,8 @@ private final class ShakePromptViewController: UIViewController {
             dismissSurface.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             dismissSurface.topAnchor.constraint(equalTo: view.topAnchor),
             dismissSurface.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            surface.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 12),
-            surface.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12),
+            surface.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: CrumbDesign.Spacing.row),
+            surface.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -CrumbDesign.Spacing.row),
             surface.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
             surface.heightAnchor.constraint(greaterThanOrEqualToConstant: 74)
         ])
@@ -412,8 +417,10 @@ private final class CrumbMarkView: UIView {
         super.init(frame: .zero)
         backgroundColor = showsTile ? CrumbDesign.Color.markTile : .clear
         if showsTile {
-            layer.cornerRadius = 11
+            layer.cornerRadius = CrumbDesign.Radius.control
             layer.cornerCurve = .continuous
+            // draw(_:) fills the whole square, so the corners need clipping.
+            clipsToBounds = true
         }
         isAccessibilityElement = false
     }
@@ -461,7 +468,9 @@ private final class CrumbMarkView: UIView {
 }
 
 private final class CrumbCategoryControl: UIControl {
+    private static let inset: CGFloat = 3
     private let buttons: [UIButton]
+    private let stack = UIStackView()
     private(set) var selectedSegmentIndex = 0
 
     init(items: [String]) {
@@ -469,7 +478,12 @@ private final class CrumbCategoryControl: UIControl {
             let button = UIButton(type: .custom)
             button.tag = index
             button.setTitle(title, for: .normal)
-            button.titleLabel?.font = UIFont.systemFont(ofSize: 15)
+            button.titleLabel?.adjustsFontForContentSizeCategory = true
+            button.titleLabel?.adjustsFontSizeToFitWidth = true
+            button.titleLabel?.minimumScaleFactor = 0.75
+            button.heightAnchor.constraint(
+                greaterThanOrEqualToConstant: CrumbDesign.Size.tapTarget - 2 * Self.inset
+            ).isActive = true
             button.setTitleColor(CrumbDesign.Color.secondaryText, for: .normal)
             button.accessibilityLabel = title
             return button
@@ -477,22 +491,21 @@ private final class CrumbCategoryControl: UIControl {
         super.init(frame: .zero)
 
         backgroundColor = CrumbDesign.Color.mutedSurface
-        layer.cornerRadius = 11
+        layer.cornerRadius = CrumbDesign.Radius.control
         layer.cornerCurve = .continuous
         accessibilityIdentifier = "crumb.category"
 
-        let stack = UIStackView(arrangedSubviews: buttons)
-        stack.axis = .horizontal
+        buttons.forEach(stack.addArrangedSubview)
         stack.distribution = .fillEqually
         stack.spacing = 0
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 3),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -3),
-            stack.topAnchor.constraint(equalTo: topAnchor, constant: 3),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -3),
-            heightAnchor.constraint(equalToConstant: 42)
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.inset),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.inset),
+            stack.topAnchor.constraint(equalTo: topAnchor, constant: Self.inset),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Self.inset),
+            heightAnchor.constraint(greaterThanOrEqualToConstant: CrumbDesign.Size.tapTarget)
         ])
         buttons.forEach { button in
             button.addAction(UIAction { [weak self, weak button] _ in
@@ -513,20 +526,27 @@ private final class CrumbCategoryControl: UIControl {
         if sendsEvent { sendActions(for: .valueChanged) }
     }
 
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        updateAppearance()
+    }
+
     private func updateAppearance() {
+        // Three long words don't fit side by side at the largest text sizes.
+        stack.axis = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+            ? .vertical
+            : .horizontal
         for (index, button) in buttons.enumerated() {
             let selected = index == selectedSegmentIndex
             button.backgroundColor = selected ? CrumbDesign.Color.elevatedSurface : .clear
-            button.layer.cornerRadius = selected ? 9 : 0
+            button.layer.cornerRadius = selected ? CrumbDesign.Radius.control - Self.inset : 0
             button.layer.cornerCurve = .continuous
             button.layer.shadowColor = selected ? CrumbDesign.Color.ink.cgColor : nil
             button.layer.shadowOpacity = selected ? 0.10 : 0
             button.layer.shadowRadius = selected ? 3 : 0
             button.layer.shadowOffset = selected ? CGSize(width: 0, height: 1) : .zero
-            button.titleLabel?.font = UIFont.systemFont(
-                ofSize: 15,
-                weight: selected ? .semibold : .regular
-            )
+            button.titleLabel?.font = .preferredFont(forTextStyle: .subheadline)
+                .withWeight(selected ? .semibold : .regular)
             button.setTitleColor(
                 selected ? CrumbDesign.Color.ink : CrumbDesign.Color.secondaryText,
                 for: .normal
@@ -565,7 +585,7 @@ private final class ReporterViewController: UIViewController, UITextViewDelegate
     private var isEditingDescription = false
     private weak var formScrollView: UIScrollView?
     private weak var contentStack: UIStackView?
-    private weak var descriptionCard: UIView?
+    private weak var descriptionCard: CrumbCardView?
     private weak var screenshotCard: UIView?
     private var diagnosticsTask: Task<Void, Never>?
     private var didNotifyFinish = false
@@ -635,7 +655,7 @@ private final class ReporterViewController: UIViewController, UITextViewDelegate
         drag.delegate = self
         view.addGestureRecognizer(drag)
 
-        formSurfaceView.layer.cornerRadius = 26
+        formSurfaceView.layer.cornerRadius = CrumbDesign.Radius.sheet
         formSurfaceView.layer.cornerCurve = .continuous
         formSurfaceView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(formSurfaceView)
@@ -672,7 +692,7 @@ private final class ReporterViewController: UIViewController, UITextViewDelegate
 
         let content = UIStackView()
         content.axis = .vertical
-        content.spacing = 16
+        content.spacing = CrumbDesign.Spacing.section
         content.translatesAutoresizingMaskIntoConstraints = false
         contentStack = content
 
@@ -693,27 +713,33 @@ private final class ReporterViewController: UIViewController, UITextViewDelegate
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             composerHeight,
             scrollView.topAnchor.constraint(equalTo: formSurfaceView.topAnchor, constant: 27),
-            formSurfaceView.topAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
+            formSurfaceView.topAnchor.constraint(
+                greaterThanOrEqualTo: view.safeAreaLayoutGuide.topAnchor,
+                constant: CrumbDesign.Spacing.compact
+            ),
             composerBottom,
             content.leadingAnchor.constraint(
                 equalTo: scrollView.contentLayoutGuide.leadingAnchor,
-                constant: 18
+                constant: CrumbDesign.Spacing.page
             ),
             content.trailingAnchor.constraint(
                 equalTo: scrollView.contentLayoutGuide.trailingAnchor,
-                constant: -18
+                constant: -CrumbDesign.Spacing.page
             ),
-            content.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: 16),
-            content.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -16),
+            content.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: CrumbDesign.Spacing.compact),
+            content.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -CrumbDesign.Spacing.section),
             content.widthAnchor.constraint(
                 equalTo: scrollView.frameLayoutGuide.widthAnchor,
-                constant: -36
+                constant: -2 * CrumbDesign.Spacing.page
             )
         ])
 
         let header = UIStackView()
         header.axis = .horizontal
         header.alignment = .center
+        header.heightAnchor.constraint(greaterThanOrEqualToConstant: CrumbDesign.Size.tapTarget).isActive = true
+        // Like system navigation bars, the header stops growing before its buttons clip.
+        header.maximumContentSizeCategory = .extraExtraExtraLarge
 
         let cancel = UIButton(type: .system)
         cancel.setTitle(crumbLocalized("Cancel"), for: .normal)
@@ -723,6 +749,9 @@ private final class ReporterViewController: UIViewController, UITextViewDelegate
         cancel.contentHorizontalAlignment = .leading
         cancel.addAction(UIAction { [weak self] _ in self?.requestCancel() }, for: .touchUpInside)
         cancel.widthAnchor.constraint(equalToConstant: 72).isActive = true
+        cancel.heightAnchor.constraint(greaterThanOrEqualToConstant: CrumbDesign.Size.tapTarget).isActive = true
+        cancel.titleLabel?.adjustsFontSizeToFitWidth = true
+        cancel.titleLabel?.minimumScaleFactor = 0.75
         header.addArrangedSubview(cancel)
 
         let headerTitle = UILabel()
@@ -746,6 +775,10 @@ private final class ReporterViewController: UIViewController, UITextViewDelegate
         reviewHeaderButton.isEnabled = false
         reviewHeaderButton.addAction(UIAction { [weak self] _ in self?.continueDraft() }, for: .touchUpInside)
         reviewHeaderButton.widthAnchor.constraint(equalToConstant: 72).isActive = true
+        reviewHeaderButton.heightAnchor.constraint(greaterThanOrEqualToConstant: CrumbDesign.Size.tapTarget)
+            .isActive = true
+        reviewHeaderButton.titleLabel?.adjustsFontSizeToFitWidth = true
+        reviewHeaderButton.titleLabel?.minimumScaleFactor = 0.75
         header.addArrangedSubview(reviewHeaderButton)
         content.addArrangedSubview(header)
 
@@ -756,9 +789,9 @@ private final class ReporterViewController: UIViewController, UITextViewDelegate
         categoryControl.isHidden = !settings.reporter.visibleFields.contains(.category)
         content.addArrangedSubview(categoryControl)
 
-        let descriptionCard = UIStackView()
+        let descriptionCard = CrumbCardView()
         descriptionCard.axis = .vertical
-        descriptionCard.spacing = 4
+        descriptionCard.spacing = CrumbDesign.Spacing.tight
         descriptionCard.layoutMargins = .zero
         descriptionCard.isLayoutMarginsRelativeArrangement = true
         CrumbDesign.styleCard(descriptionCard, fill: CrumbDesign.Color.elevatedSurface)
@@ -769,20 +802,26 @@ private final class ReporterViewController: UIViewController, UITextViewDelegate
         descriptionView.backgroundColor = .clear
         descriptionView.textColor = CrumbDesign.Color.ink
         descriptionView.isScrollEnabled = false
-        descriptionView.textContainerInset = UIEdgeInsets(top: 16, left: 14, bottom: 16, right: 14)
+        descriptionView.textContainerInset = UIEdgeInsets(
+            top: CrumbDesign.Spacing.inset,
+            left: CrumbDesign.Spacing.inset,
+            bottom: CrumbDesign.Spacing.inset,
+            right: CrumbDesign.Spacing.inset
+        )
         descriptionView.textContainer.lineFragmentPadding = 0
         descriptionView.accessibilityLabel = crumbLocalized("Problem description")
         descriptionView.accessibilityIdentifier = "crumb.description"
         descriptionView.delegate = self
         descriptionPlaceholder.text = crumbLocalized("What happened?")
         descriptionPlaceholder.font = .preferredFont(forTextStyle: .body)
+        descriptionPlaceholder.adjustsFontForContentSizeCategory = true
         descriptionPlaceholder.textColor = CrumbDesign.Color.tertiaryText
         descriptionPlaceholder.isAccessibilityElement = false
         descriptionPlaceholder.translatesAutoresizingMaskIntoConstraints = false
         descriptionView.addSubview(descriptionPlaceholder)
         NSLayoutConstraint.activate([
-            descriptionPlaceholder.leadingAnchor.constraint(equalTo: descriptionView.leadingAnchor, constant: 14),
-            descriptionPlaceholder.topAnchor.constraint(equalTo: descriptionView.topAnchor, constant: 16)
+            descriptionPlaceholder.leadingAnchor.constraint(equalTo: descriptionView.leadingAnchor, constant: CrumbDesign.Spacing.inset),
+            descriptionPlaceholder.topAnchor.constraint(equalTo: descriptionView.topAnchor, constant: CrumbDesign.Spacing.inset)
         ])
         let descriptionHeightConstraint = descriptionView.heightAnchor.constraint(
             greaterThanOrEqualToConstant: 118
@@ -794,12 +833,17 @@ private final class ReporterViewController: UIViewController, UITextViewDelegate
 
         keyboardStatusRow.axis = .horizontal
         keyboardStatusRow.alignment = .center
-        keyboardStatusRow.spacing = 8
+        keyboardStatusRow.spacing = CrumbDesign.Spacing.compact
         keyboardStatusRow.isHidden = true
 
         let screenshotChip = UIStackView()
         screenshotChip.axis = .horizontal
-        screenshotChip.layoutMargins = UIEdgeInsets(top: 7, left: 14, bottom: 7, right: 14)
+        screenshotChip.layoutMargins = UIEdgeInsets(
+            top: CrumbDesign.Spacing.compact,
+            left: CrumbDesign.Spacing.row,
+            bottom: CrumbDesign.Spacing.compact,
+            right: CrumbDesign.Spacing.row
+        )
         screenshotChip.isLayoutMarginsRelativeArrangement = true
         screenshotChip.backgroundColor = CrumbDesign.Color.mutedSurface
         screenshotChip.layer.cornerRadius = 16
@@ -816,11 +860,15 @@ private final class ReporterViewController: UIViewController, UITextViewDelegate
         content.addArrangedSubview(keyboardStatusRow)
 
         if let screenshot = screenshotArtifact?.preview {
-            let screenshotCard = UIStackView()
-            screenshotCard.axis = .horizontal
-            screenshotCard.alignment = .center
-            screenshotCard.spacing = 12
-            screenshotCard.layoutMargins = UIEdgeInsets(top: 16, left: 14, bottom: 16, right: 14)
+            let screenshotCard = CrumbCardView()
+            screenshotCard.stackAtLargestText(rowAlignment: .center)
+            screenshotCard.spacing = CrumbDesign.Spacing.row
+            screenshotCard.layoutMargins = UIEdgeInsets(
+                top: CrumbDesign.Spacing.inset,
+                left: CrumbDesign.Spacing.inset,
+                bottom: CrumbDesign.Spacing.inset,
+                right: CrumbDesign.Spacing.inset
+            )
             screenshotCard.isLayoutMarginsRelativeArrangement = true
             CrumbDesign.styleCard(screenshotCard, fill: CrumbDesign.Color.surface)
             self.screenshotCard = screenshotCard
@@ -828,7 +876,7 @@ private final class ReporterViewController: UIViewController, UITextViewDelegate
             let imageView = UIImageView(image: screenshot)
             imageView.contentMode = .scaleAspectFill
             imageView.backgroundColor = CrumbDesign.Color.darkSurface
-            imageView.layer.cornerRadius = 7
+            imageView.layer.cornerRadius = CrumbDesign.Radius.thumbnail
             imageView.layer.cornerCurve = .continuous
             imageView.clipsToBounds = true
             imageView.accessibilityLabel = screenshotMasking == .applied
@@ -842,7 +890,7 @@ private final class ReporterViewController: UIViewController, UITextViewDelegate
 
             let screenshotCopy = UIStackView()
             screenshotCopy.axis = .vertical
-            screenshotCopy.spacing = 2
+            screenshotCopy.spacing = CrumbDesign.Spacing.tight
             screenshotCopy.addArrangedSubview(CrumbDesign.label(
                 crumbLocalized("Screenshot attached"),
                 style: .subheadline,
@@ -871,7 +919,10 @@ private final class ReporterViewController: UIViewController, UITextViewDelegate
             remove.setTitle(crumbLocalized("Remove"), for: .normal)
             remove.setTitleColor(CrumbDesign.Color.accentDark, for: .normal)
             remove.titleLabel?.font = .preferredFont(forTextStyle: .subheadline)
+            remove.titleLabel?.adjustsFontForContentSizeCategory = true
+            remove.setContentCompressionResistancePriority(.required, for: .horizontal)
             remove.addAction(UIAction { [weak self] _ in self?.removeScreenshot() }, for: .touchUpInside)
+            remove.heightAnchor.constraint(greaterThanOrEqualToConstant: CrumbDesign.Size.tapTarget).isActive = true
             screenshotCard.addArrangedSubview(remove)
             content.addArrangedSubview(screenshotCard)
         }
@@ -884,7 +935,9 @@ private final class ReporterViewController: UIViewController, UITextViewDelegate
             ? "crumb.review-draft"
             : "crumb.submit-report"
         submitButton.addAction(UIAction { [weak self] _ in self?.continueDraft() }, for: .touchUpInside)
-        submitButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 52).isActive = true
+        submitButton.heightAnchor.constraint(greaterThanOrEqualToConstant: CrumbDesign.Size.primaryAction).isActive = true
+        // Keeps the title on one line; it is already about twice its usual size.
+        submitButton.maximumContentSizeCategory = .accessibilityMedium
         content.addArrangedSubview(submitButton)
 
         if !reviewsBeforeSending {
@@ -892,7 +945,7 @@ private final class ReporterViewController: UIViewController, UITextViewDelegate
             // what the report never contains.
             let privacyNote = CrumbDesign.label(
                 crumbLocalized("No passwords, card numbers, keystrokes or location are ever included."),
-                style: .caption2,
+                style: .caption1,
                 color: CrumbDesign.Color.mutedText
             )
             privacyNote.textAlignment = .center
@@ -954,8 +1007,7 @@ private final class ReporterViewController: UIViewController, UITextViewDelegate
     }
 
     func textViewDidBeginEditing(_ textView: UITextView) {
-        descriptionCard?.layer.borderWidth = 1.5
-        descriptionCard?.layer.borderColor = CrumbDesign.Color.accent.cgColor
+        descriptionCard?.setBorder(CrumbDesign.Color.accent, width: CrumbDesign.Border.focus)
     }
 
     func textViewShouldEndEditing(_ textView: UITextView) -> Bool {
@@ -968,8 +1020,7 @@ private final class ReporterViewController: UIViewController, UITextViewDelegate
 
     func textViewDidEndEditing(_ textView: UITextView) {
         setExpandedControlsVisible(true)
-        descriptionCard?.layer.borderWidth = 1
-        descriptionCard?.layer.borderColor = CrumbDesign.Color.divider.cgColor
+        descriptionCard?.setBorder(CrumbDesign.Color.divider, width: CrumbDesign.Border.hairline)
     }
 
     private func setExpandedControlsVisible(_ visible: Bool) {
@@ -1117,15 +1168,19 @@ private final class ReporterViewController: UIViewController, UITextViewDelegate
     }
 
     private func updateComposerHeight() {
-        guard let contentStack, view.bounds.width > 36 else { return }
+        guard let contentStack, view.bounds.width > 2 * CrumbDesign.Spacing.page else { return }
         let fittingSize = contentStack.systemLayoutSizeFitting(
-            CGSize(width: view.bounds.width - 36, height: UIView.layoutFittingCompressedSize.height),
+            CGSize(
+                width: view.bounds.width - 2 * CrumbDesign.Spacing.page,
+                height: UIView.layoutFittingCompressedSize.height
+            ),
             withHorizontalFittingPriority: .required,
             verticalFittingPriority: .fittingSizeLevel
         )
         // Top/bottom scroll-content padding. The required safe-area constraint
         // caps this preferred height; longer forms scroll rather than overflowing.
-        let requestedHeight = ceil(fittingSize.height) + 32
+        let requestedHeight = ceil(fittingSize.height)
+            + CrumbDesign.Spacing.compact + CrumbDesign.Spacing.section
         guard let composerHeightConstraint,
               abs(composerHeightConstraint.constant - requestedHeight) > 0.5 else { return }
         composerHeightConstraint.constant = requestedHeight
@@ -1403,14 +1458,14 @@ private final class ScreenshotPreviewViewController: UIViewController {
         view.addSubview(close)
 
         NSLayoutConstraint.activate([
-            close.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 12),
-            close.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -18),
-            close.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            close.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: CrumbDesign.Spacing.row),
+            close.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -CrumbDesign.Spacing.page),
+            close.heightAnchor.constraint(greaterThanOrEqualToConstant: CrumbDesign.Size.tapTarget),
             close.widthAnchor.constraint(greaterThanOrEqualToConstant: 76),
-            imageView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 12),
-            imageView.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12),
-            imageView.topAnchor.constraint(equalTo: close.bottomAnchor, constant: 8),
-            imageView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -12)
+            imageView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: CrumbDesign.Spacing.row),
+            imageView.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -CrumbDesign.Spacing.row),
+            imageView.topAnchor.constraint(equalTo: close.bottomAnchor, constant: CrumbDesign.Spacing.compact),
+            imageView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -CrumbDesign.Spacing.row)
         ])
     }
 
@@ -1438,6 +1493,7 @@ private final class ScreenshotPreviewViewController: UIViewController {
         close.setTitle(crumbLocalized("Close"), for: .normal)
         close.setTitleColor(.white, for: .normal)
         close.titleLabel?.font = .preferredFont(forTextStyle: .headline)
+        close.titleLabel?.adjustsFontForContentSizeCategory = true
     }
 }
 
@@ -1481,7 +1537,7 @@ private final class DraftSummaryViewController: UIViewController {
 
         let content = UIStackView()
         content.axis = .vertical
-        content.spacing = 12
+        content.spacing = CrumbDesign.Spacing.section
         content.translatesAutoresizingMaskIntoConstraints = false
         scrollView.addSubview(content)
 
@@ -1492,23 +1548,26 @@ private final class DraftSummaryViewController: UIViewController {
             scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             content.leadingAnchor.constraint(
                 equalTo: scrollView.contentLayoutGuide.leadingAnchor,
-                constant: 18
+                constant: CrumbDesign.Spacing.page
             ),
             content.trailingAnchor.constraint(
                 equalTo: scrollView.contentLayoutGuide.trailingAnchor,
-                constant: -18
+                constant: -CrumbDesign.Spacing.page
             ),
-            content.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: 14),
-            content.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -28),
+            content.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: CrumbDesign.Spacing.compact),
+            content.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -CrumbDesign.Spacing.page),
             content.widthAnchor.constraint(
                 equalTo: scrollView.frameLayoutGuide.widthAnchor,
-                constant: -36
+                constant: -2 * CrumbDesign.Spacing.page
             )
         ])
 
         let header = UIStackView()
         header.axis = .horizontal
         header.alignment = .center
+        header.heightAnchor.constraint(greaterThanOrEqualToConstant: CrumbDesign.Size.tapTarget).isActive = true
+        // Like system navigation bars, the header stops growing before its buttons clip.
+        header.maximumContentSizeCategory = .extraExtraExtraLarge
 
         let back = UIButton(type: .system)
         back.setTitle(crumbLocalized("Back"), for: .normal)
@@ -1521,6 +1580,9 @@ private final class DraftSummaryViewController: UIViewController {
         }, for: .touchUpInside)
         submissionControls.append(back)
         back.widthAnchor.constraint(equalToConstant: 72).isActive = true
+        back.heightAnchor.constraint(greaterThanOrEqualToConstant: CrumbDesign.Size.tapTarget).isActive = true
+        back.titleLabel?.adjustsFontSizeToFitWidth = true
+        back.titleLabel?.minimumScaleFactor = 0.75
         header.addArrangedSubview(back)
 
         let headerTitle = UILabel()
@@ -1541,23 +1603,33 @@ private final class DraftSummaryViewController: UIViewController {
         cancel.addAction(UIAction { [weak self] _ in self?.onDone() }, for: .touchUpInside)
         submissionControls.append(cancel)
         cancel.widthAnchor.constraint(equalToConstant: 72).isActive = true
+        cancel.heightAnchor.constraint(greaterThanOrEqualToConstant: CrumbDesign.Size.tapTarget).isActive = true
+        cancel.titleLabel?.adjustsFontSizeToFitWidth = true
+        cancel.titleLabel?.minimumScaleFactor = 0.75
         header.addArrangedSubview(cancel)
         content.addArrangedSubview(header)
 
-        let reportCard = UIStackView()
+        let reportCard = CrumbCardView()
         reportCard.axis = .vertical
-        reportCard.spacing = 8
-        reportCard.layoutMargins = UIEdgeInsets(top: 14, left: 14, bottom: 14, right: 14)
+        reportCard.spacing = 0
+        // The Edit row is a full tap target, so its own height supplies the top inset.
+        reportCard.layoutMargins = UIEdgeInsets(
+            top: CrumbDesign.Spacing.tight,
+            left: CrumbDesign.Spacing.inset,
+            bottom: CrumbDesign.Spacing.inset,
+            right: CrumbDesign.Spacing.inset
+        )
         reportCard.isLayoutMarginsRelativeArrangement = true
         CrumbDesign.styleCard(reportCard, fill: CrumbDesign.Color.elevatedSurface)
         let reportHeader = UIStackView()
         reportHeader.axis = .horizontal
         reportHeader.alignment = .center
-        reportHeader.addArrangedSubview(CrumbDesign.metadataLabel("Your report · \(category)"))
+        reportHeader.addArrangedSubview(CrumbDesign.sectionLabel("Your report · \(category)"))
         let editButton = UIButton(type: .system)
         editButton.setTitle(crumbLocalized("Edit"), for: .normal)
         editButton.tintColor = CrumbDesign.Color.accentDark
         editButton.titleLabel?.font = .preferredFont(forTextStyle: .subheadline)
+        editButton.titleLabel?.adjustsFontForContentSizeCategory = true
         editButton.contentHorizontalAlignment = .trailing
         editButton.setContentHuggingPriority(.required, for: .horizontal)
         editButton.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -1565,31 +1637,35 @@ private final class DraftSummaryViewController: UIViewController {
             self?.navigationController?.popViewController(animated: true)
         }, for: .touchUpInside)
         submissionControls.append(editButton)
+        editButton.heightAnchor.constraint(greaterThanOrEqualToConstant: CrumbDesign.Size.tapTarget).isActive = true
         reportHeader.addArrangedSubview(editButton)
         reportCard.addArrangedSubview(reportHeader)
         let reportDescription = CrumbDesign.label(description, style: .body)
-        reportDescription.font = .systemFont(ofSize: 16)
         reportCard.addArrangedSubview(reportDescription)
         content.addArrangedSubview(reportCard)
 
-        let evidenceCard = UIStackView()
+        let evidenceCard = CrumbCardView()
         evidenceCard.axis = .vertical
         evidenceCard.spacing = 0
         CrumbDesign.styleCard(evidenceCard, fill: CrumbDesign.Color.elevatedSurface)
         evidenceCard.clipsToBounds = true
 
         if let screenshot {
-            let screenshotCard = UIStackView()
-            screenshotCard.axis = .horizontal
-            screenshotCard.alignment = .center
-            screenshotCard.spacing = 12
-            screenshotCard.layoutMargins = UIEdgeInsets(top: 12, left: 15, bottom: 12, right: 15)
+            let screenshotCard = CrumbRowView()
+            screenshotCard.stackAtLargestText(rowAlignment: .center)
+            screenshotCard.spacing = CrumbDesign.Spacing.row
+            screenshotCard.layoutMargins = UIEdgeInsets(
+                top: CrumbDesign.Spacing.row,
+                left: CrumbDesign.Spacing.inset,
+                bottom: CrumbDesign.Spacing.row,
+                right: CrumbDesign.Spacing.inset
+            )
             screenshotCard.isLayoutMarginsRelativeArrangement = true
 
             let imageView = UIImageView(image: screenshot)
             imageView.contentMode = .scaleAspectFill
             imageView.backgroundColor = CrumbDesign.Color.darkSurface
-            imageView.layer.cornerRadius = 9
+            imageView.layer.cornerRadius = CrumbDesign.Radius.thumbnail
             imageView.layer.cornerCurve = .continuous
             imageView.clipsToBounds = true
             imageView.widthAnchor.constraint(equalToConstant: 34).isActive = true
@@ -1602,7 +1678,7 @@ private final class DraftSummaryViewController: UIViewController {
 
             let screenshotCopy = UIStackView()
             screenshotCopy.axis = .vertical
-            screenshotCopy.spacing = 3
+            screenshotCopy.spacing = CrumbDesign.Spacing.tight
             screenshotCopy.addArrangedSubview(CrumbDesign.label(
                 screenshotWasMasked ? crumbLocalized("Screenshot · masked") : crumbLocalized("Screenshot attached"),
                 style: .subheadline,
@@ -1622,6 +1698,7 @@ private final class DraftSummaryViewController: UIViewController {
             removeButton.setTitle(crumbLocalized("Remove"), for: .normal)
             removeButton.setTitleColor(CrumbDesign.Color.accentDark, for: .normal)
             removeButton.titleLabel?.font = .preferredFont(forTextStyle: .subheadline)
+            removeButton.titleLabel?.adjustsFontForContentSizeCategory = true
             removeButton.contentHorizontalAlignment = .trailing
             removeButton.setContentHuggingPriority(.required, for: .horizontal)
             removeButton.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -1630,19 +1707,26 @@ private final class DraftSummaryViewController: UIViewController {
                 self?.navigationController?.popViewController(animated: true)
             }, for: .touchUpInside)
             submissionControls.append(removeButton)
+            removeButton.heightAnchor.constraint(greaterThanOrEqualToConstant: CrumbDesign.Size.tapTarget).isActive = true
             screenshotCard.addArrangedSubview(removeButton)
             evidenceCard.addArrangedSubview(screenshotCard)
 
             let screenshotDivider = UIView()
             screenshotDivider.backgroundColor = CrumbDesign.Color.divider
-            screenshotDivider.heightAnchor.constraint(equalToConstant: 1).isActive = true
+            screenshotDivider.heightAnchor.constraint(equalToConstant: CrumbDesign.Border.hairline).isActive = true
             evidenceCard.addArrangedSubview(screenshotDivider)
         }
 
         let attachmentCard = UIStackView()
         attachmentCard.axis = .vertical
         attachmentCard.spacing = 0
-        attachmentCard.layoutMargins = UIEdgeInsets(top: 12, left: 15, bottom: 12, right: 15)
+        // The disclosure button at the bottom supplies the rest of the bottom inset.
+        attachmentCard.layoutMargins = UIEdgeInsets(
+            top: CrumbDesign.Spacing.inset,
+            left: CrumbDesign.Spacing.inset,
+            bottom: CrumbDesign.Spacing.tight,
+            right: CrumbDesign.Spacing.inset
+        )
         attachmentCard.isLayoutMarginsRelativeArrangement = true
         let appVersion = [
             Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
@@ -1681,9 +1765,11 @@ private final class DraftSummaryViewController: UIViewController {
             )
         }
 
-        attachmentCard.addArrangedSubview(CrumbDesign.metadataLabel(
+        let attachmentTitle = CrumbDesign.sectionLabel(
             CrumbEvidenceCounts.attachedItemsTitle(rowCount: rows.count)
-        ))
+        )
+        attachmentCard.addArrangedSubview(attachmentTitle)
+        attachmentCard.setCustomSpacing(CrumbDesign.Spacing.compact, after: attachmentTitle)
         for (index, row) in rows.enumerated() {
             Self.addAttachmentRow(
                 to: attachmentCard,
@@ -1702,8 +1788,13 @@ private final class DraftSummaryViewController: UIViewController {
         text.textColor = CrumbDesign.Color.textOnDark
         text.layer.cornerRadius = CrumbDesign.Radius.card
         text.layer.cornerCurve = .continuous
-        text.textContainerInset = UIEdgeInsets(top: 14, left: 12, bottom: 14, right: 12)
-        text.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        text.textContainerInset = UIEdgeInsets(
+            top: CrumbDesign.Spacing.inset,
+            left: CrumbDesign.Spacing.inset,
+            bottom: CrumbDesign.Spacing.inset,
+            right: CrumbDesign.Spacing.inset
+        )
+        text.font = CrumbDesign.monospacedFont()
         text.adjustsFontForContentSizeCategory = true
         text.accessibilityIdentifier = "crumb.draft-summary"
         text.text = Self.summary(
@@ -1717,10 +1808,20 @@ private final class DraftSummaryViewController: UIViewController {
         content.addArrangedSubview(text)
 
         var disclosureConfiguration = UIButton.Configuration.plain()
-        disclosureConfiguration.title = crumbLocalized("See everything that’s attached ›")
+        disclosureConfiguration.title = crumbLocalized("See everything that’s attached")
         disclosureConfiguration.baseForegroundColor = CrumbDesign.Color.accentDark
         disclosureConfiguration.contentInsets = .zero
         disclosureConfiguration.titleAlignment = .leading
+        // With no insets, the default rounded background cuts into the letters.
+        disclosureConfiguration.cornerStyle = .fixed
+        disclosureConfiguration.background.cornerRadius = 0
+        disclosureConfiguration.imagePlacement = .trailing
+        disclosureConfiguration.imagePadding = CrumbDesign.Spacing.tight
+        disclosureConfiguration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(
+            textStyle: .caption1,
+            scale: .small
+        )
+        disclosureConfiguration.image = UIImage(systemName: "chevron.down")
         let disclosureButton = UIButton(configuration: disclosureConfiguration)
         disclosureButton.contentHorizontalAlignment = .leading
         disclosureButton.accessibilityIdentifier = "crumb.show-technical-detail"
@@ -1728,14 +1829,20 @@ private final class DraftSummaryViewController: UIViewController {
             guard let text, let disclosureButton else { return }
             text.isHidden.toggle()
             disclosureButton.configuration?.title = text.isHidden
-                ? crumbLocalized("See everything that’s attached ›")
+                ? crumbLocalized("See everything that’s attached")
                 : crumbLocalized("Hide technical detail")
+            disclosureButton.configuration?.image = UIImage(
+                systemName: text.isHidden ? "chevron.down" : "chevron.up"
+            )
         }, for: .touchUpInside)
+        disclosureButton.heightAnchor.constraint(greaterThanOrEqualToConstant: CrumbDesign.Size.tapTarget).isActive = true
         attachmentCard.addArrangedSubview(disclosureButton)
 
         let submitButton = UIButton(type: .system)
         submitButton.configuration = CrumbDesign.primaryButton(title: crumbLocalized("Send report"))
-        submitButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 52).isActive = true
+        submitButton.heightAnchor.constraint(greaterThanOrEqualToConstant: CrumbDesign.Size.primaryAction).isActive = true
+        // Keeps the title on one line; it is already about twice its usual size.
+        submitButton.maximumContentSizeCategory = .accessibilityMedium
         submitButton.accessibilityIdentifier = "crumb.submit-report"
         submitButton.addAction(UIAction { [weak self, weak submitButton] _ in
             guard let self, let submitButton else { return }
@@ -1746,7 +1853,7 @@ private final class DraftSummaryViewController: UIViewController {
 
         let privacyNote = CrumbDesign.label(
             crumbLocalized("No passwords, card numbers, keystrokes or location are ever included."),
-            style: .caption2,
+            style: .caption1,
             color: CrumbDesign.Color.mutedText
         )
         privacyNote.textAlignment = .center
@@ -1826,14 +1933,22 @@ private final class DraftSummaryViewController: UIViewController {
         if isLast {
             let divider = UIView()
             divider.backgroundColor = CrumbDesign.Color.divider
-            divider.heightAnchor.constraint(equalToConstant: 1).isActive = true
+            divider.heightAnchor.constraint(equalToConstant: CrumbDesign.Border.hairline).isActive = true
+            if let previous = stack.arrangedSubviews.last {
+                stack.setCustomSpacing(CrumbDesign.Spacing.tight, after: previous)
+            }
             stack.addArrangedSubview(divider)
+            stack.setCustomSpacing(CrumbDesign.Spacing.tight, after: divider)
         }
-        let row = UIStackView()
-        row.axis = .horizontal
-        row.alignment = .firstBaseline
-        row.spacing = 10
-        row.layoutMargins = UIEdgeInsets(top: 4, left: 0, bottom: 4, right: 0)
+        let row = CrumbRowView()
+        row.stackAtLargestText(rowAlignment: .firstBaseline)
+        row.spacing = CrumbDesign.Spacing.row
+        row.layoutMargins = UIEdgeInsets(
+            top: CrumbDesign.Spacing.tight,
+            left: 0,
+            bottom: CrumbDesign.Spacing.tight,
+            right: 0
+        )
         row.isLayoutMarginsRelativeArrangement = true
         row.addArrangedSubview(CrumbDesign.label(
             title,
@@ -1841,9 +1956,10 @@ private final class DraftSummaryViewController: UIViewController {
             color: CrumbDesign.Color.secondaryText
         ))
         let valueLabel = CrumbDesign.label(value, style: .caption1)
-        valueLabel.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
-        valueLabel.textAlignment = .right
-        valueLabel.numberOfLines = 1
+        valueLabel.font = CrumbDesign.monospacedFont()
+        let stacks = UITraitCollection.current.preferredContentSizeCategory.isAccessibilityCategory
+        valueLabel.textAlignment = stacks ? .natural : .right
+        valueLabel.numberOfLines = stacks ? 0 : 1
         valueLabel.adjustsFontSizeToFitWidth = true
         valueLabel.minimumScaleFactor = 0.78
         valueLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
