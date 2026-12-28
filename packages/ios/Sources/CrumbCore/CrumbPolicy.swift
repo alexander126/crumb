@@ -201,10 +201,25 @@ public enum CrumbPolicyEvaluator {
         status: CrumbPolicyStatus,
         now: Date = Date()
     ) -> CrumbEffectivePolicy {
+        effective(
+            for: configuration,
+            workspacePolicy: workspacePolicy,
+            status: status,
+            now: now,
+            contextValue: { CrumbCustomContextSanitizer.sanitizedValue(for: $0, in: configuration.customContext) }
+        )
+    }
+
+    /// `contextValue` returns what `sanitizedValue(for:in:)` returns for a key
+    /// of this configuration, so that a caller can sanitize each value once.
+    static func effective(
+        for configuration: CrumbConfiguration,
+        workspacePolicy: CrumbWorkspacePolicy?,
+        status: CrumbPolicyStatus,
+        now: Date,
+        contextValue: (String) -> String?
+    ) -> CrumbEffectivePolicy {
         let localEvidence = localEvidence(for: configuration)
-        let localContext = localEvidence.contains(.customContext)
-            ? CrumbCustomContextSanitizer.sanitize(configuration.customContext)
-            : [:]
         let requiresWorkspacePolicy = configuration.workspacePolicy.url != nil
         let policyIsValid = requiresWorkspacePolicy
             && workspacePolicy?.isValid(at: now) == true
@@ -214,7 +229,9 @@ public enum CrumbPolicyEvaluator {
             return CrumbEffectivePolicy(
                 evidence: localEvidence,
                 reporterFields: configuration.reporter.visibleFields,
-                customContext: localContext,
+                customContext: localEvidence.contains(.customContext)
+                    ? CrumbCustomContextSanitizer.select(configuration.customContext, value: contextValue)
+                    : [:],
                 status: .notConfigured,
                 workspacePolicyVersion: nil
             )
@@ -236,9 +253,10 @@ public enum CrumbPolicyEvaluator {
         reporterFields.subtract(workspacePolicy.hiddenReporterFields)
         reporterFields.insert(.description)
         let customContext = evidence.contains(.customContext)
-            ? CrumbCustomContextSanitizer.sanitize(
+            ? CrumbCustomContextSanitizer.select(
                 configuration.customContext,
-                allowedByPolicy: workspacePolicy.allowedContextKeys
+                allowedByPolicy: workspacePolicy.allowedContextKeys,
+                value: contextValue
             )
             : [:]
         return CrumbEffectivePolicy(
@@ -262,6 +280,31 @@ public enum CrumbCustomContextSanitizer {
         _ options: CrumbCustomContextOptions,
         allowedByPolicy: Set<String>? = nil
     ) -> [String: String] {
+        select(options, allowedByPolicy: allowedByPolicy) { sanitizedValue(for: $0, in: options) }
+    }
+
+    /// Every value a report could carry. Depends on nothing but `options`.
+    static func sanitizedValues(_ options: CrumbCustomContextOptions) -> [String: String] {
+        var result: [String: String] = [:]
+        for key in options.allowedKeys {
+            result[key] = sanitizedValue(for: key, in: options)
+        }
+        return result
+    }
+
+    static func sanitizedValue(for key: String, in options: CrumbCustomContextOptions) -> String? {
+        guard let supplied = options.values[key], !isSensitiveKey(key) else { return nil }
+        let sanitized = CrumbLogSanitizer.sanitize(supplied)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return sanitized.isEmpty ? nil : truncateUTF8(sanitized, maximumBytes: maximumValueBytes)
+    }
+
+    /// Applies the allowlists and the limits to values that are already sanitized.
+    static func select(
+        _ options: CrumbCustomContextOptions,
+        allowedByPolicy: Set<String>? = nil,
+        value sanitizedValue: (String) -> String?
+    ) -> [String: String] {
         let policyKeys = allowedByPolicy ?? options.allowedKeys
         let allowedKeys = options.allowedKeys.intersection(policyKeys)
             .filter { isValidKey($0, maximum: maximumKeyLength) }
@@ -270,12 +313,7 @@ public enum CrumbCustomContextSanitizer {
         var totalBytes = 0
 
         for key in allowedKeys.prefix(maximumKeys) {
-            guard let supplied = options.values[key] else { continue }
-            guard !isSensitiveKey(key) else { continue }
-            let sanitized = CrumbLogSanitizer.sanitize(supplied)
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !sanitized.isEmpty else { continue }
-            let value = truncateUTF8(sanitized, maximumBytes: maximumValueBytes)
+            guard let value = sanitizedValue(key) else { continue }
             let entryBytes = key.utf8.count + value.utf8.count
             guard totalBytes + entryBytes <= maximumTotalBytes else { break }
             result[key] = value
