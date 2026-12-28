@@ -161,6 +161,16 @@ package final class CrumbJavaScriptCrashStore: @unchecked Sendable {
             .sorted { $0.occurredAt < $1.occurredAt }
     }
 
+    /// IDs from file names only. No record is opened, so a listed one can still turn out to be corrupt.
+    package func pendingRecordIDs() -> [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return ((try? fileManager.contentsOfDirectory(atPath: rootURL.path)) ?? [])
+            .filter { $0.hasSuffix(".json") }
+            .map { String($0.dropLast(5)) }
+            .filter(validRecordID)
+    }
+
     @discardableResult
     package func remove(recordID: String) -> Bool {
         lock.lock()

@@ -84,6 +84,9 @@ Semantic Versioning while the public API is released.
   failure still waiting on the device again, while the JavaScript thread waited.
   Only a pending failure that the new one merges into is now sanitized again.
   Limits, merging and the removal of corrupt files are unchanged.
+- iOS and Android: with a full report queue, every launch read and sanitized all
+  pending React Native JavaScript failures while `Crumb.start` waited, although
+  none could be queued. They are now left untouched until the queue has room.
 
 ## [0.0.1-rc.8] - Candidate
 

@@ -34,6 +34,7 @@ import java.util.TimeZone
 internal object CrumbJavaScriptCrashRecovery {
     fun recover(context: Context, settings: CrumbReportSettings): Boolean {
         val store = CrumbJavaScriptCrashStore(context.noBackupFilesDir.resolve("crumb/javascript-crashes"))
+        if (nothingCanBeRecovered(context, store)) return false
         val pending = store.records()
         if (pending.isEmpty()) return false
 
@@ -57,6 +58,19 @@ internal object CrumbJavaScriptCrashRecovery {
         }
         return recovered
     }
+
+    /**
+     * A full queue refuses every new report, so reading and sanitizing the pending failures would
+     * change nothing: they stay pending for a later launch. One that is already queued still has to
+     * leave the store, which the full pass does.
+     */
+    private fun nothingCanBeRecovered(context: Context, store: CrumbJavaScriptCrashStore): Boolean = runCatching {
+        val pendingIds = store.pendingRecordIds()
+        val queue = CrumbReportQueue.from(context)
+        if (pendingIds.isEmpty() || !queue.isAtReportLimit()) return false
+        val queued = queue.reports().mapTo(HashSet()) { it.reportId }
+        pendingIds.none { recoveryReportId(it) in queued }
+    }.getOrDefault(false)
 
     internal fun recoveryInput(crash: CrumbJavaScriptCrash, settings: CrumbReportSettings, runtime: CrumbReportRuntime = recoveryRuntime()): CrumbReportBuildInput {
         val release = CrumbRelease(

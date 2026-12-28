@@ -140,6 +140,14 @@ class CrumbJavaScriptCrashStore internal constructor(
             .sortedWith { left, right -> left.occurredAt.compareTo(right.occurredAt) }
     }
 
+    /** IDs from file names only. No record is opened, so a listed one can still turn out to be corrupt. */
+    internal fun pendingRecordIds(): List<String> = synchronized(STORAGE_LOCK) {
+        root.list().orEmpty()
+            .filter { it.endsWith(".json") }
+            .map { it.removeSuffix(".json") }
+            .filter(RECORD_ID_PATTERN::matches)
+    }
+
     fun remove(recordId: String): Boolean = synchronized(STORAGE_LOCK) {
         if (!recordId.matches(RECORD_ID_PATTERN)) return false
         return File(root, "$recordId.json").takeIf(File::isFile)?.delete() == true
