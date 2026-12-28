@@ -158,13 +158,13 @@ struct CrumbLogSanitizerTests {
     }
 
     @Test
-    func matchesUncompiledReplacementForGeneratedInput() {
+    func redactsExactlyWhatTheOriginalRulesRedactedInGeneratedInput() {
         var generator = SeededGenerator(state: 0x5EED)
         for _ in 0..<1_500 {
             let raw = generatedInput(using: &generator)
             for preserveNewlines in [false, true] {
                 #expect(CrumbLogSanitizer.sanitize(raw, preserveNewlines: preserveNewlines)
-                    == uncompiledSanitize(raw, preserveNewlines: preserveNewlines))
+                    == originalSanitize(raw, preserveNewlines: preserveNewlines))
             }
         }
     }
@@ -185,7 +185,7 @@ struct CrumbLogSanitizerTests {
         #expect(CrumbLogSanitizer.sanitize(raw) == expected)
     }
 
-    /// Runs the whole sanitizer against a copy that has the old rule, on addresses that are chained, adjacent
+    /// Runs the whole sanitizer against the original rules, on addresses that are chained, adjacent
     /// or overlapping, with combining marks, case-folding letters, and paired and lone surrogates.
     @Test(arguments: [
         ["a", "b", "Z", "1", ".", "@", "-", "_", "%", "+", " ", "/", ",", "@b.co"],
@@ -204,7 +204,7 @@ struct CrumbLogSanitizerTests {
             let raw = (0..<Int.random(in: 1...16, using: &generator))
                 .flatMap { _ in units.randomElement(using: &generator)! }
             let value = NSString(characters: raw, length: raw.count) as String
-            let expected = backtrackingSanitize(value)
+            let expected = originalSanitize(value, preserveNewlines: false)
             let sanitized = CrumbLogSanitizer.sanitize(value)
             if expected.contains("[REDACTED_EMAIL]") { redacted += 1 }
             if !sanitized.utf16.elementsEqual(expected.utf16) {
@@ -263,10 +263,102 @@ struct CrumbLogSanitizerTests {
     }
 
     @Test
+    func redactsExactlyWhatTheOriginalRulesRedactedForEveryShortValue() {
+        let symbols = ["\"", "'", "\\", "\n", "\r", " ", "a", "=", "token", ":"]
+        var values = [""]
+        var last = values
+        for _ in 0..<3 {
+            last = last.flatMap { value in symbols.map { value + $0 } }
+            values += last
+        }
+        let starts = ["", "token", "token=", "token=\"", "token='", "\"token\":", "Cookie:", "cookie:a", "'cookie'"]
+        for start in starts {
+            for value in values {
+                expectOriginalRedaction(start + value)
+                expectOriginalRedaction(start + value + "\"token\":\"b\" c")
+            }
+        }
+    }
+
+    @Test(arguments: credentialKeySpellings)
+    func redactsExactlyWhatTheOriginalRulesRedactedForEveryKey(key: String) {
+        for separator in ["=", " : ", "\t=\r\n", "\u{a0}:\u{2028}"] {
+            for value in [#""a\"b" c"#, #"'a\'b' c"#, "a b, c", "{a: b} c", "a\r\n\tb\nc", "[REDACTED] b", "[REDACTED]b c", ""] {
+                for keyQuote in ["", "\"", "'"] {
+                    let raw = "x " + keyQuote + key + keyQuote + separator + value
+                    expectOriginalRedaction(raw)
+                    if value.contains("a") { #expect(CrumbLogSanitizer.sanitize(raw).contains("[REDACTED]")) }
+                }
+            }
+        }
+    }
+
+    @Test
+    func redactsCredentialsInLargeText() {
+        let size = 4_200_000
+        let secret = "synthetic-secret"
+        func fill(_ text: String) -> String { String(repeating: text, count: size / text.utf8.count) }
+        let quoted = "password=\"[REDACTED]\" token=\"[REDACTED]\" ok"
+        let bare = "[REDACTED] token=[REDACTED] ok"
+        let headers = "Cookie: [REDACTED]\nCookie: [REDACTED]\nok"
+        let cases = [
+            ("quoted", "password=\"" + fill("a") + secret + "\" token=\"\(secret)\" ok", quoted),
+            ("escaped", "password=\"" + fill("\\\"") + secret + "\" token=\"\(secret)\" ok", quoted),
+            ("single-quoted", "password='" + fill("a") + secret + "' token='\(secret)' ok",
+             quoted.replacingOccurrences(of: "\"", with: "'")),
+            ("unclosed", "password=\"" + fill("a") + secret, "password=\"[REDACTED]\""),
+            ("space after separator", "password=" + fill(" ") + secret + " token=\(secret) ok",
+             "password=" + fill(" ") + bare),
+            ("space before separator", "password" + fill(" ") + "=" + secret + " token=\(secret) ok",
+             "password" + fill(" ") + "=" + bare),
+            ("container", "password={" + fill("a\n") + secret + "}", "password=[REDACTED]"),
+            ("folded header", "Cookie: a" + fill("\r\n\tb") + secret + "\nCookie: \(secret)\nok", headers),
+            ("header", "Cookie: " + fill("a; ") + secret + "\nCookie: \(secret)\nok", headers),
+            ("unquoted", "password=" + fill("a") + secret + " token=\(secret) ok", "password=" + bare),
+            ("bearer", "Bearer" + fill(" ") + secret + " Bearer \(secret) ok", "Bearer [REDACTED] Bearer [REDACTED] ok"),
+            ("user info", "https://" + fill("u") + ":" + secret + "@h https://u:\(secret)@h",
+             "https://[REDACTED]@h https://[REDACTED]@h"),
+            ("number", "4111" + fill(" ") + "111111111111 4111111111111111 ok", "[REDACTED_NUMBER] [REDACTED_NUMBER] ok"),
+            ("query", "?a=" + fill("a") + secret + "&b=\(secret) ok", "?a=[REDACTED]&b=[REDACTED] ok")
+        ]
+        for (name, raw, expected) in cases {
+            // Compared outside #expect, which would print the whole text on failure.
+            let matches = CrumbLogSanitizer.sanitize(raw, preserveNewlines: true) == expected
+            #expect(matches, "\(name)")
+        }
+    }
+
+    /// Only `*`, `+`, and `*?` on a single bracketed class. See `CrumbLogSanitizer.redactions`.
+    @Test
+    func rulesUseOnlyQuantifiersThatSuitTextOfAnyLength() {
+        for rule in CrumbLogSanitizer.redactions {
+            #expect(!usesUnsuitableQuantifier(rule.expression.pattern), "\(rule.expression.pattern)")
+        }
+        for pattern in ["[A-Z]++", "[A-Z]*+", "[A-Z]{2,}", "(?:[A-Z]@)*", "(?:[A-Z]@)+", #"\s*"#, #"\s+"#] {
+            #expect(usesUnsuitableQuantifier(pattern), "\(pattern)")
+        }
+    }
+
+    private func usesUnsuitableQuantifier(_ pattern: String) -> Bool {
+        let simplified = pattern
+            .replacingOccurrences(of: #"\\."#, with: "E", options: .regularExpression)
+            .replacingOccurrences(of: #"\[[^\]]*\]"#, with: "C", options: .regularExpression)
+        return simplified.range(of: #"[*+?]\+|\{\d*,\}|[)E][*+]"#, options: .regularExpression) != nil
+    }
+
+    private func expectOriginalRedaction(_ raw: String) {
+        let expected = originalSanitize(raw, preserveNewlines: true)
+        let sanitized = CrumbLogSanitizer.sanitize(raw, preserveNewlines: true)
+        if !sanitized.utf16.elementsEqual(expected.utf16) {
+            Issue.record("\(raw.debugDescription) became \(sanitized), not \(expected)")
+        }
+    }
+
+    @Test
     func redactsConsistentlyFromConcurrentCallers() {
         var generator = SeededGenerator(state: 0xC0C0)
         let inputs = (0..<64).map { _ in generatedInput(using: &generator) }
-        let expected = inputs.map { uncompiledSanitize($0, preserveNewlines: false) }
+        let expected = inputs.map { originalSanitize($0, preserveNewlines: false) }
         let mismatches = MismatchCounter()
 
         DispatchQueue.concurrentPerform(iterations: 4_000) { index in
@@ -279,27 +371,13 @@ struct CrumbLogSanitizerTests {
     }
 }
 
-/// The same patterns, order and templates applied through `String.replacingOccurrences`, which
-/// compiles on every call. Sharing compiled expressions must never change what is redacted.
-private func uncompiledSanitize(_ value: String, preserveNewlines: Bool) -> String {
+/// Every rule as one expression, as they were before some values were scanned in code and before the email rule
+/// stopped scanning a run again from every word boundary. The sanitizer must redact exactly the same text.
+private func originalSanitize(_ value: String, preserveNewlines: Bool) -> String {
     let final = preserveNewlines
         ? CrumbLogSanitizer.controlCharactersExceptNewlines
         : CrumbLogSanitizer.controlCharacters
-    return (CrumbLogSanitizer.redactions + [final]).reduce(value) { result, replacement in
-        result.replacingOccurrences(
-            of: replacement.expression.pattern,
-            with: replacement.template,
-            options: .regularExpression
-        )
-    }
-}
-
-/// The sanitizer with the email rule it had before, which scanned a run again from every word boundary.
-private func backtrackingSanitize(_ value: String) -> String {
-    let rules = CrumbLogSanitizer.redactions.map {
-        $0.template.contains("[REDACTED_EMAIL]") ? backtrackingEmailRule : $0
-    }
-    return (rules + [CrumbLogSanitizer.controlCharacters]).reduce(value) { result, rule in
+    return (originalRules + [final]).reduce(value) { result, rule in
         rule.expression.stringByReplacingMatches(
             in: result,
             range: NSRange(location: 0, length: result.utf16.count),
@@ -308,10 +386,35 @@ private func backtrackingSanitize(_ value: String) -> String {
     }
 }
 
-private let backtrackingEmailRule = CrumbLogSanitizer.Replacement(
-    #"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"#,
-    "[REDACTED_EMAIL]"
-)
+private let originalRules: [CrumbLogSanitizer.Replacement] = {
+    let credentialKeys = #"(?:proxy[-_]?authorization|authorization|(?:set[-_]?)?cookie|password|passwd|secret|(?:access|refresh|id|auth|session)[_-]?token|token|client[_-]?secret|(?:x[_-]?)?api[_-]?key)"#
+    let headerKeys = #"(?:proxy[-_]?authorization|authorization|(?:set[-_]?)?cookie)"#
+    let credential = #"(?i)(?<![A-Za-z0-9_-])((["']?)"# + credentialKeys + #"\2\s*+[:=]\s*+)"#
+    let header = #"(?i)(?<![A-Za-z0-9_-])((["']?)"# + headerKeys + #"\2\s*+[:=]\s*+)"#
+    return [
+        .init(credential + #""(?:\\[^\r\n]|[^"\\\r\n])*+(?:"|\\?(?=[\r\n]|$))"#, "$1\"[REDACTED]\""),
+        .init(credential + #"'(?:\\[^\r\n]|[^'\\\r\n])*+(?:'|\\?(?=[\r\n]|$))"#, "$1'[REDACTED]'"),
+        .init(credential + #"(?!\[REDACTED\](?=[\s,;}\]]|$))[\[{][\s\S]*"#, "$1[REDACTED]"),
+        .init(
+            header + #"(?!["']|\[REDACTED\](?=[\s,;}\]]|$))[^\r\n]*(?:\r?\n[ \t]+[^\r\n]*)*"#,
+            "$1[REDACTED]"
+        ),
+        .init(credential + #"(?!["']|\[REDACTED\](?=[\s,;}\]]|$))[^\s,;}\]]+"#, "$1[REDACTED]"),
+        .init(#"(?i)(https?://)[^/\s:@]+:[^/@\s]+@"#, "$1[REDACTED]@"),
+        .init(#"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+"#, "Bearer [REDACTED]"),
+        .init(#"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"#, "[REDACTED_EMAIL]"),
+        .init(#"\b(?:\d[ -]*?){13,19}\b"#, "[REDACTED_NUMBER]"),
+        .init(#"([?&][A-Za-z0-9._~-]+)=([^&#\s]*)"#, "$1=[REDACTED]")
+    ]
+}()
+
+private let credentialKeySpellings = [
+    "proxyauthorization", "Proxy-Authorization", "proxy_authorization", "Authorization", "cookie", "setcookie",
+    "Set-Cookie", "set_cookie", "password", "PASSWD", "secret", "accessToken", "access_token", "refresh-token",
+    "refreshToken", "id_token", "idtoken", "auth-token", "authToken", "session_token", "sessionToken", "Token",
+    "client_secret", "client-secret", "clientSecret", "x-api-key", "x_api_key", "xapikey", "api_key", "api-key",
+    "apiKey", "\u{17f}ecret", "to\u{212a}en"
+]
 
 private func generatedInput(using generator: inout SeededGenerator) -> String {
     let fragments = [
