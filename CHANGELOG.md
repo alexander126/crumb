@@ -63,6 +63,11 @@ Semantic Versioning while the public API is released.
   diagnostics on and on every React Native log entry. The context is now
   sanitized once per configuration. The workspace policy is still evaluated on
   every read.
+- React Native: with `diagnostics.javascriptCrashCapture` enabled, recording a
+  JavaScript failure could block the JavaScript thread for seconds when the
+  stack, the message, or buffered logs were longer than their capture limits.
+  Truncation now takes time proportional to the text. Captured records are
+  unchanged.
 
 ## [0.0.1-rc.8] - Candidate
 
