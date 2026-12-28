@@ -75,6 +75,11 @@ Semantic Versioning while the public API is released.
 - A queued report that the server keeps rejecting with a retryable error no
   longer holds back the reports queued after it. It is retried after them, so
   delivery is oldest first only while no report has been rejected that way.
+- Android: a screenshot of a photo-like screen could take about a second to
+  encode, and the reporter could not send until it finished. Opaque screenshots
+  now use a faster lossless PNG encoder. The pixels, dimensions, byte limit and
+  masking are unchanged. These files are RGB instead of RGBA, and their size can
+  differ slightly.
 
 ## [0.0.1-rc.8] - Candidate
 
