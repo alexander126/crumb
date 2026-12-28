@@ -137,19 +137,33 @@ object CrumbPolicyEvaluator {
         workspacePolicy: CrumbWorkspacePolicy?,
         status: CrumbPolicyStatus,
         nowMillis: Long = System.currentTimeMillis(),
+    ): CrumbEffectivePolicy = effective(configuration, workspacePolicy, status, nowMillis) {
+        CrumbCustomContextSanitizer.sanitizedValue(it, configuration.customContext)
+    }
+
+    /**
+     * [contextValue] returns what [CrumbCustomContextSanitizer.sanitizedValue]
+     * returns for a key of this configuration, so that a caller can sanitize
+     * each value once.
+     */
+    internal fun effective(
+        configuration: CrumbConfiguration,
+        workspacePolicy: CrumbWorkspacePolicy?,
+        status: CrumbPolicyStatus,
+        nowMillis: Long,
+        contextValue: (String) -> String?,
     ): CrumbEffectivePolicy {
         val localEvidence = localEvidence(configuration)
         val localFields = configuration.reporter.visibleFields
-        val localContext = if (CrumbEvidenceCategory.CUSTOM_CONTEXT in localEvidence) {
-            CrumbCustomContextSanitizer.sanitize(configuration.customContext)
-        } else {
-            emptyMap()
-        }
         if (configuration.workspacePolicy.url == null) {
             return CrumbEffectivePolicy(
                 evidence = localEvidence,
                 reporterFields = localFields,
-                customContext = localContext,
+                customContext = if (CrumbEvidenceCategory.CUSTOM_CONTEXT in localEvidence) {
+                    CrumbCustomContextSanitizer.select(configuration.customContext, null, contextValue)
+                } else {
+                    emptyMap()
+                },
                 status = CrumbPolicyStatus.NOT_CONFIGURED,
                 workspacePolicyVersion = null,
             )
@@ -171,9 +185,10 @@ object CrumbPolicyEvaluator {
             evidence = effectiveEvidence,
             reporterFields = (localFields - validPolicy.hiddenReporterFields) + CrumbReporterField.DESCRIPTION,
             customContext = if (CrumbEvidenceCategory.CUSTOM_CONTEXT in effectiveEvidence) {
-                CrumbCustomContextSanitizer.sanitize(
+                CrumbCustomContextSanitizer.select(
                     configuration.customContext,
-                    allowedByPolicy = validPolicy.allowedContextKeys,
+                    validPolicy.allowedContextKeys,
+                    contextValue,
                 )
             } else {
                 emptyMap()
@@ -211,14 +226,29 @@ object CrumbCustomContextSanitizer {
         "address",
     )
 
-    private val valueReplacements = CrumbFailureText.REDACTIONS
-
     fun isValidKey(value: String): Boolean =
         value.toByteArray(StandardCharsets.UTF_8).size <= maximumKeyBytes && keyPattern.matches(value)
 
     fun sanitize(
         options: CrumbCustomContextOptions,
         allowedByPolicy: Set<String>? = null,
+    ): Map<String, String> = select(options, allowedByPolicy) { sanitizedValue(it, options) }
+
+    /** Every value a report could carry. Depends on nothing but [options]. */
+    internal fun sanitizedValues(options: CrumbCustomContextOptions): Map<String, String> = buildMap {
+        for (key in options.allowedKeys) sanitizedValue(key, options)?.let { put(key, it) }
+    }
+
+    internal fun sanitizedValue(key: String, options: CrumbCustomContextOptions): String? {
+        if (sensitiveFragments.any { key.lowercase(Locale.ROOT).contains(it) }) return null
+        return sanitizeValue(options.values[key].orEmpty()).takeIf { it.isNotBlank() }
+    }
+
+    /** Applies the allowlists and the limits to values that are already sanitized. */
+    internal fun select(
+        options: CrumbCustomContextOptions,
+        allowedByPolicy: Set<String>?,
+        value: (String) -> String?,
     ): Map<String, String> {
         val allowed = options.allowedKeys
             .intersect(options.values.keys)
@@ -230,9 +260,7 @@ object CrumbCustomContextSanitizer {
         var totalBytes = 0
         for (key in allowed) {
             if (result.size >= maximumKeys) break
-            if (sensitiveFragments.any { key.lowercase(Locale.ROOT).contains(it) }) continue
-            val sanitized = sanitizeValue(options.values[key].orEmpty())
-            if (sanitized.isBlank()) continue
+            val sanitized = value(key) ?: continue
             val bytes = key.toByteArray(StandardCharsets.UTF_8).size +
                 sanitized.toByteArray(StandardCharsets.UTF_8).size
             if (totalBytes + bytes > maximumTotalBytes) break
@@ -243,9 +271,7 @@ object CrumbCustomContextSanitizer {
     }
 
     private fun sanitizeValue(value: String): String {
-        val sanitized = valueReplacements.fold(value) { result, (pattern, replacement) ->
-            result.replace(pattern, replacement)
-        }
+        val sanitized = CrumbFailureText.redact(value)
         val printable = sanitized.map { character ->
             if (character.isISOControl()) ' ' else character
         }.joinToString("").trim()

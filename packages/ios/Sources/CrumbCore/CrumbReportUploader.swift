@@ -80,6 +80,7 @@ package actor CrumbReportUploadWorker {
         var uploadedReportCount = 0
         var shouldRetry = false
         var wasCancelled = false
+        var canSkipFailure = false
         let owner = CrumbQueueOwnerFingerprint.make(
             projectKey: settings.projectKey,
             ingestionURL: settings.ingestionURL
@@ -89,7 +90,7 @@ package actor CrumbReportUploadWorker {
             try await queue.recoverInterruptedUploads(ownedBy: owner)
             let reports = try await queue.reports(ownedBy: owner)
             terminalReportIDs.formIntersection(reports.lazy.filter { $0.state == .failed }.map(\.reportID))
-            for report in reports {
+            for report in Self.deliveryOrder(reports) {
                 guard !terminalReportIDs.contains(report.reportID) else { continue }
                 do {
                     try Task.checkCancellation()
@@ -99,6 +100,7 @@ package actor CrumbReportUploadWorker {
                     try Task.checkCancellation()
                     try await queue.remove(reportID: report.reportID)
                     uploadedReportCount += 1
+                    canSkipFailure = true
                 } catch is CancellationError {
                     try? await queue.markPending(reportID: report.reportID)
                     wasCancelled = true
@@ -107,7 +109,10 @@ package actor CrumbReportUploadWorker {
                     try? await queue.markFailed(reportID: report.reportID, reason: failure.reason)
                     if failure.retryable {
                         shouldRetry = true
-                        break
+                        // Go on only when the server has just accepted another report.
+                        guard canSkipFailure, Self.isReportScoped(failure.reason) else { break }
+                        canSkipFailure = false
+                        continue
                     }
                     terminalReportIDs.insert(report.reportID)
                 } catch {
@@ -130,6 +135,27 @@ package actor CrumbReportUploadWorker {
             shouldRetry: shouldRetry,
             wasCancelled: wasCancelled
         )
+    }
+
+    /// Oldest first, unless the server has rejected a specific report. Failed
+    /// reports then wait behind the others, fewest attempts first, so one that
+    /// keeps failing neither holds back the queue nor stops being retried.
+    private static func deliveryOrder(_ reports: [CrumbQueuedReportSummary]) -> [CrumbQueuedReportSummary] {
+        guard reports.contains(where: { isReportScoped($0.lastError) }) else { return reports }
+        func failedAttempts(_ report: CrumbQueuedReportSummary) -> Int {
+            report.state == .failed ? report.attemptCount : 0
+        }
+        return reports.sorted {
+            (failedAttempts($0), $0.submittedAt) < (failedAttempts($1), $1.submittedAt)
+        }
+    }
+
+    /// Whether a stored failure reason concerns one report. Network errors and
+    /// HTTP 408, 425, 429 and 503 concern the connection or the whole server.
+    private static func isReportScoped(_ reason: String?) -> Bool {
+        guard let reason, let range = reason.range(of: ".http_"),
+              let statusCode = Int(reason[range.upperBound...]) else { return false }
+        return ((500...599).contains(statusCode) && statusCode != 503) || reason == "artifact.http_403"
     }
 
     private func upload(_ payload: CrumbQueuedReportPayload) async throws {

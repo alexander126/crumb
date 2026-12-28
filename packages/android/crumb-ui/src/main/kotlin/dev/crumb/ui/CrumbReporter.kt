@@ -66,8 +66,9 @@ object CrumbReporter {
      * Every Activity currently resumed, weakly held. Since Android 10 more than
      * one can be resumed at a time (multi-window, multi-display), and a
      * translucent Activity can pause the one behind it while the application is
-     * still in front of the user. Delivery and shake detection must follow the
-     * application, not any single Activity.
+     * still in front of the user. Shake detection must follow the application,
+     * not any single Activity. Delivery follows started Activities instead; see
+     * ReporterLifecycleCallbacks.
      */
     private val resumedActivities: MutableSet<Activity> =
         Collections.newSetFromMap(WeakHashMap())
@@ -1247,12 +1248,6 @@ object CrumbReporter {
         }
     }
 
-    /** True once no Activity of this application is resumed any more. */
-    private fun didLeaveForeground(activity: Activity): Boolean {
-        resumedActivities.remove(activity)
-        return resumedActivities.isEmpty()
-    }
-
     private fun handleActivityDestroyed(activity: Activity) {
         resumedActivities.remove(activity)
         val session = activeSession ?: return
@@ -1430,22 +1425,57 @@ object CrumbReporter {
         (value * activity.resources.displayMetrics.density).toInt()
 
     private class ReporterLifecycleCallbacks : Application.ActivityLifecycleCallbacks {
+        /**
+         * Every Activity between onStart and onStop, weakly held. Delivery pauses
+         * when the last one stops, not when it pauses: moving from one Activity
+         * to the next pauses the first before the second resumes, and cancelling
+         * there would restart an upload on every screen change.
+         */
+        private val startedActivities: MutableSet<Activity> =
+            Collections.newSetFromMap(WeakHashMap())
+
         override fun onActivityResumed(activity: Activity) {
+            // An Activity that started before install never reports its start.
+            startedActivities.add(activity)
             CrumbUploadCoordinator.resume(activity.application)
             CrumbWorkspacePolicyCoordinator.refresh()
             handleActivityResumed(activity)
         }
 
-        override fun onActivityPaused(activity: Activity) {
-            // Pausing one Activity is not the application leaving the
-            // foreground: another Activity may still be resumed.
-            if (didLeaveForeground(activity)) CrumbUploadCoordinator.pause()
-            handleActivityPaused(activity)
+        override fun onActivityStarted(activity: Activity) {
+            startedActivities.add(activity)
         }
-        override fun onActivityDestroyed(activity: Activity) = handleActivityDestroyed(activity)
+
+        override fun onActivityPaused(activity: Activity) = handleActivityPaused(activity)
+
+        override fun onActivityStopped(activity: Activity) {
+            startedActivities.remove(activity)
+            pauseDeliveryIfNoneStarted(activity)
+        }
+
+        override fun onActivityDestroyed(activity: Activity) {
+            // Only an Activity destroyed without a stop is still in the set.
+            if (startedActivities.remove(activity)) pauseDeliveryIfNoneStarted(activity)
+            handleActivityDestroyed(activity)
+        }
+
+        private fun pauseDeliveryIfNoneStarted(activity: Activity) {
+            if (startedActivities.isNotEmpty()) return
+            if (!activity.isChangingConfigurations) {
+                CrumbUploadCoordinator.pause()
+                return
+            }
+            // Android starts the replacement in the main-thread message that
+            // stops this one. If none has started by the next message, the
+            // application left the foreground during the change.
+            mainHandler.post {
+                if (lifecycleCallbacks === this && startedActivities.isEmpty()) {
+                    CrumbUploadCoordinator.pause()
+                }
+            }
+        }
+
         override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
-        override fun onActivityStarted(activity: Activity) = Unit
-        override fun onActivityStopped(activity: Activity) = Unit
         override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
     }
 
