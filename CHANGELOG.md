@@ -68,6 +68,10 @@ Semantic Versioning while the public API is released.
   stack, the message, or buffered logs were longer than their capture limits.
   Truncation now takes time proportional to the text. Captured records are
   unchanged.
+- Android and React Native: redacting email addresses now takes time
+  proportional to the text. A long unbroken token, such as a percent-encoded
+  payload in a log or description, could take seconds. The same characters are
+  redacted as before.
 
 ## [0.0.1-rc.8] - Candidate
 

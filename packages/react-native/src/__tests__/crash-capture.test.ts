@@ -556,6 +556,103 @@ describe('React Native JavaScript crash capture', () => {
       toISOString.mockRestore();
     }
   });
+
+  describe('email redaction', () => {
+    const captureRejection = async (reason: {
+      name: string;
+      message: string;
+    }) => {
+      await Crumb.start({
+        projectKey: 'crumb_sdk_test',
+        environment: 'test',
+        diagnostics: { javascriptCrashCapture: { enabled: true } },
+      });
+      globalObject.onunhandledrejection!({
+        reason,
+        promise: Promise.resolve(),
+      });
+      return JSON.parse(
+        mockNative.recordJavaScriptCrash.mock.calls.at(-1)?.[0] ?? '{}'
+      ) as { type: string; message: string };
+    };
+
+    it.each([
+      ['person@example.test', '[REDACTED_EMAIL]'],
+      ['to=<first.last+tag@mail.example.test>,', 'to=<[REDACTED_EMAIL]>,'],
+      ['..person@example.test', '..[REDACTED_EMAIL]'],
+      ['a@b.co-x@y.com', '[REDACTED_EMAIL][REDACTED_EMAIL]'],
+      ['a@b.co-@y.com', '[REDACTED_EMAIL][REDACTED_EMAIL]'],
+      ['-@b.co-x@y.com', '-@[REDACTED_EMAIL]'],
+      ['..@b.co@c.co', '..@[REDACTED_EMAIL]'],
+      ['a@b.co@c.co', '[REDACTED_EMAIL]@c.co'],
+      ['a@b@c.co', 'a@[REDACTED_EMAIL]'],
+      ['a@b.c d@e', 'a@b.c d@e'],
+    ])('turns %s into %s', async (message, expected) => {
+      const record = await captureRejection({ name: 'Error', message });
+      expect(record.message).toBe(expected);
+    });
+
+    it('redacts exactly what the backtracking rule redacted', async () => {
+      const backtracking = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
+      let seed = 7;
+      const random = (limit: number) => {
+        seed = (seed * 48_271) % 2_147_483_647;
+        return seed % limit;
+      };
+      const alphabets = [
+        'abZ1.@-_%+ /,',
+        'aB.@-',
+        'co.@',
+        'a.@\u00e9\u017f\u212a',
+      ];
+      for (let batch = 0; batch < 400; batch += 1) {
+        const alphabet = alphabets[batch % alphabets.length] ?? 'co.@';
+        const samples = Array.from({ length: 60 }, () =>
+          Array.from({ length: 1 + random(24) }, () =>
+            alphabet.charAt(random(alphabet.length))
+          ).join('')
+        );
+        const message = `${batch} ! ${samples.join(' ! ')} !`;
+        const record = await captureRejection({ name: 'Error', message });
+        expect(record.message).toBe(
+          message.replace(backtracking, '[REDACTED_EMAIL]')
+        );
+      }
+    });
+
+    it('redacts addresses inside and after megabyte tokens', async () => {
+      const size = 1_048_576;
+      for (const [index, token] of [
+        `${'a'.repeat(size)}@example.test`,
+        `${'a.b%'.repeat(size / 4)}@example.test`,
+        `a@b.${'c'.repeat(size)}`,
+        `a@${'bc.'.repeat(size / 4)}co`,
+      ].entries()) {
+        const record = await captureRejection({
+          name: `${token} me@example.test`,
+          message: `megabyte token ${index}`,
+        });
+        expect(record.type).toBe('[REDACTED_EMAIL] [REDACTED_EMAIL]');
+      }
+    });
+
+    it('sanitizes long unbroken tokens in linear time', async () => {
+      const token = '%7B%22id%22%3A%22a%20b%22%7D'.repeat(10_000);
+      const startedAt = Date.now();
+      // The type keeps only a short prefix, so this measures redaction alone.
+      for (const name of [token, `${token}@`, `a@${'a.b.1'.repeat(50_000)}`]) {
+        const record = await captureRejection({ name, message: 'long token' });
+        expect(name.startsWith(record.type.replace('…', ''))).toBe(true);
+      }
+      const record = await captureRejection({
+        name: `x${token}@example.test`,
+        message: 'long address',
+      });
+      expect(record.type).toBe('[REDACTED_EMAIL]');
+      // The backtracking rule needed far longer than this generous limit.
+      expect(Date.now() - startedAt).toBeLessThan(10_000);
+    }, 120_000);
+  });
 });
 
 async function startWithFatalHandler(

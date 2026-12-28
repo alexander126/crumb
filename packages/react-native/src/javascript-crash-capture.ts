@@ -682,8 +682,8 @@ function sanitizeText(
     .replace(
       /\b(authorization|cookie|set-cookie|password|passwd|secret|token|api[_-]?key)\s*[:=]\s*("[^"]*"|'[^']*'|[^\s,;]+)/gi,
       '$1=[REDACTED]'
-    )
-    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[REDACTED_EMAIL]')
+    );
+  sanitized = redactEmails(sanitized)
     .replace(/\b(?:\d[ -]*?){13,19}\b/g, '[REDACTED_NUMBER]')
     .replace(/([?&][A-Za-z0-9._~-]+)=([^&#\s]*)/g, '$1=[REDACTED]')
     .replace(/\r\n?/g, '\n');
@@ -695,6 +695,58 @@ function sanitizeText(
     })
     .join('');
   return truncateUtf8(sanitized.trim(), maximumBytes);
+}
+
+/**
+ * Redacts what `\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b` matches, in linear
+ * time: finds each domain, then walks back over the characters before its `@`.
+ * Lookbehind would be shorter, but JavaScriptCore lacks it before iOS 16.4.
+ */
+function redactEmails(value: string): string {
+  const domain = /@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
+  let result = '';
+  let end = 0;
+  for (
+    let match = domain.exec(value);
+    match !== null;
+    match = domain.exec(value)
+  ) {
+    const at = match.index;
+    let start = at;
+    while (start > end && isEmailCharacter(value.charCodeAt(start - 1))) {
+      start -= 1;
+    }
+    // An address starts at a word boundary. The end of the previous one is a
+    // boundary; anywhere else, leading punctuation is not part of the address.
+    if (end === 0 || start > end) {
+      while (start < at && !isWordCharacter(value.charCodeAt(start))) {
+        start += 1;
+      }
+    }
+    if (start === at) continue;
+    result += `${value.slice(end, start)}[REDACTED_EMAIL]`;
+    end = domain.lastIndex;
+  }
+  return result + value.slice(end);
+}
+
+function isWordCharacter(code: number): boolean {
+  return (
+    (code >= 0x61 && code <= 0x7a) || // a-z
+    (code >= 0x41 && code <= 0x5a) || // A-Z
+    (code >= 0x30 && code <= 0x39) || // 0-9
+    code === 0x5f // _
+  );
+}
+
+function isEmailCharacter(code: number): boolean {
+  return (
+    isWordCharacter(code) ||
+    code === 0x25 || // %
+    code === 0x2b || // +
+    code === 0x2d || // -
+    code === 0x2e // .
+  );
 }
 
 function fingerprintFor(normalized: {
