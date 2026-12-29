@@ -4,7 +4,7 @@ export const docsRoute = "/docs";
 export const docsImageRoute = "/og/docs";
 export const docsContentRoute = "/llms.mdx/docs";
 export const gitConfig = {
-  user: "alexander126",
+  user: "crumbsdk",
   repo: "crumb",
   branch: "main",
 };

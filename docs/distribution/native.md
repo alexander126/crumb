@@ -76,7 +76,7 @@ not been published.
 
 ```swift
 .package(
-    url: "https://github.com/alexander126/crumb.git",
+    url: "https://github.com/crumbsdk/crumb.git",
     exact: "0.0.1-rc.8"
 )
 ```

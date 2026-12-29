@@ -266,7 +266,7 @@ GitHub.
 Configure the package's npm trusted publisher with these exact values:
 
 - Provider: GitHub Actions
-- Organization or user: `alexander126`
+- Organization or user: `crumbsdk`
 - Repository: `crumb`
 - Workflow: `react-native-npm-publish.yml`
 - Environment: leave empty

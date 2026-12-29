@@ -15,7 +15,7 @@ Pod::Spec.new do |spec|
   spec.license = { type: "Apache-2.0", file: "LICENSE" }
   spec.authors = package.fetch("author")
   spec.source = {
-    git: "https://github.com/alexander126/crumb.git",
+    git: "https://github.com/crumbsdk/crumb.git",
     tag: spec.version.to_s
   }
 

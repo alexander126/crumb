@@ -80,7 +80,7 @@ export function verifySwiftPrivacyConsumers(root, temporary, remoteRevision = nu
     const sources = join(consumer, "Sources/CrumbDistributionConsumer");
     mkdirSync(sources, { recursive: true });
     const dependency = remoteRevision
-      ? `.package(url: "https://github.com/alexander126/crumb.git", revision: "${remoteRevision}")`
+      ? `.package(url: "https://github.com/crumbsdk/crumb.git", revision: "${remoteRevision}")`
       : `.package(name: "crumb", path: ${JSON.stringify(root)})`;
     writeFileSync(join(consumer, "Package.swift"), `// swift-tools-version: 6.0
 import PackageDescription
@@ -142,7 +142,7 @@ export function verifySwiftIOSConsumer(root, temporary, remoteRevision = null) {
   const sources = join(consumer, "Sources/CrumbIOSConsumer");
   mkdirSync(sources, { recursive: true });
   const dependency = remoteRevision
-    ? `.package(url: "https://github.com/alexander126/crumb.git", revision: "${remoteRevision}")`
+    ? `.package(url: "https://github.com/crumbsdk/crumb.git", revision: "${remoteRevision}")`
     : `.package(name: "crumb", path: ${JSON.stringify(root)})`;
   writeFileSync(join(consumer, "Package.swift"), `// swift-tools-version: 6.0
 import PackageDescription

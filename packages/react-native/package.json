@@ -67,13 +67,13 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/alexander126/crumb.git",
+    "url": "git+https://github.com/crumbsdk/crumb.git",
     "directory": "packages/react-native"
   },
-  "author": "Crumb contributors <hellalex951@gmail.com> (https://github.com/alexander126)",
+  "author": "Crumb contributors <hellalex951@gmail.com> (https://github.com/crumbsdk)",
   "license": "Apache-2.0",
   "bugs": {
-    "url": "https://github.com/alexander126/crumb/issues"
+    "url": "https://github.com/crumbsdk/crumb/issues"
   },
   "homepage": "https://crumbsdk.com",
   "publishConfig": {
