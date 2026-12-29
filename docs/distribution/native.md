@@ -88,8 +88,8 @@ implementation("com.crumbsdk:crumb-ui:0.0.1-rc.8")
 ```
 
 CocoaPods users install `pod "CrumbSDK", "0.0.1-rc.8"`. New native iOS
-integrations should still prefer SPM, because CocoaPods trunk stops accepting
-new versions on 2 December 2026. React Native/Expo rc.8 bundles the iOS sources
+integrations should use SPM: CocoaPods trunk has been read-only since
+2 December 2026, so rc.8 is the last Crumb version there. React Native/Expo rc.8 bundles the iOS sources
 and uses its supplied Podfile helper or Expo config plugin; it does not install
 Crumb from CocoaPods trunk.
 See the [current quickstarts](../../website/content/docs/index.mdx).

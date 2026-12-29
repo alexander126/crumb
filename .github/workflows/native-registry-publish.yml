@@ -8,14 +8,14 @@ on:
         required: true
         type: string
       registry:
-        description: Registry target
+        description: Registry target (CocoaPods trunk is read-only and rejects new versions)
         required: true
-        default: both
+        default: maven
         type: choice
         options:
-          - both
-          - cocoapods
           - maven
+          - cocoapods
+          - both
       confirmation:
         description: Type "publish <tag>" to confirm the immutable publication
         required: true

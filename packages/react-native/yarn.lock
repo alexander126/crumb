@@ -1594,7 +1594,7 @@ __metadata:
   resolution: "@crumbsdk/react-native@workspace:."
   dependencies:
     "@babel/core": "npm:7.29.7"
-    "@crumbsdk/source-maps": "npm:0.0.1-rc.4"
+    "@crumbsdk/source-maps": "npm:0.0.1-rc.8"
     "@eslint/compat": "npm:2.1.0"
     "@eslint/eslintrc": "npm:3.3.5"
     "@eslint/js": "npm:9.39.4"
@@ -1625,12 +1625,12 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@crumbsdk/source-maps@npm:0.0.1-rc.4":
-  version: 0.0.1-rc.4
-  resolution: "@crumbsdk/source-maps@npm:0.0.1-rc.4"
+"@crumbsdk/source-maps@npm:0.0.1-rc.8":
+  version: 0.0.1-rc.8
+  resolution: "@crumbsdk/source-maps@npm:0.0.1-rc.8"
   bin:
     crumb-source-maps: dist/cli.js
-  checksum: 10c0/f642a435f5cf2784098f221be9201a50b4a1c1419efad6093d815226807ed7639352d8cf5ef7175d3b967d34ae98a8669a6f5d3a9a9e64bc224a88940e9b6b15
+  checksum: 10c0/a737fc28828bf2cb809baedf64688a66271fd9db45c1d2779bb2b52c8b1e07b168ae20699f85fe043da959ee3138b36659a8d304beeabd9b856d6fc081a1db46
   languageName: node
   linkType: hard
 
