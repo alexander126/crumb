@@ -32,7 +32,7 @@ Only `console.warn` and `console.error` are wrapped; their original behavior is 
 
 The Swift and Kotlin SDKs do not hook all logging calls or read system logs. Supply a `CrumbLogProvider` through `CrumbDiagnosticsOptions.logs` to return a prompt, in-memory snapshot of your recent application logs. The SDK invokes it after report opening and applies count, time, byte and sanitization limits.
 
-Use the public [Swift provider interface](https://github.com/alexander126/crumb/blob/main/packages/ios/Sources/CrumbCore/CrumbLogs.swift) or [Android provider example](https://github.com/alexander126/crumb/blob/main/packages/android/README.md) when adapting your existing logger. No provider means logs can be unavailable; it does not mean the app produced zero log entries.
+Use the public [Swift provider interface](https://github.com/crumbsdk/crumb/blob/main/packages/ios/Sources/CrumbCore/CrumbLogs.swift) or [Android provider example](https://github.com/crumbsdk/crumb/blob/main/packages/android/README.md) when adapting your existing logger. No provider means logs can be unavailable; it does not mean the app produced zero log entries.
 
 ## Read availability accurately
 

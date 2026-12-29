@@ -70,7 +70,7 @@ afterEvaluate {
                 pom {
                     name = "Crumb UI"
                     description = "The native on-demand reporter, screenshot masking, and diagnostics UI for Crumb."
-                    url = "https://github.com/alexander126/crumb"
+                    url = "https://github.com/crumbsdk/crumb"
 
                     licenses {
                         license {
@@ -82,18 +82,18 @@ afterEvaluate {
 
                     developers {
                         developer {
-                            id = "alexander126"
+                            id = "crumbsdk"
                             name = "Crumb contributors"
                             organization = "Crumb"
                             organizationUrl = "https://crumbsdk.com"
-                            url = "https://github.com/alexander126"
+                            url = "https://github.com/crumbsdk"
                         }
                     }
 
                     scm {
-                        connection = "scm:git:https://github.com/alexander126/crumb.git"
-                        developerConnection = "scm:git:ssh://git@github.com/alexander126/crumb.git"
-                        url = "https://github.com/alexander126/crumb"
+                        connection = "scm:git:https://github.com/crumbsdk/crumb.git"
+                        developerConnection = "scm:git:ssh://git@github.com/crumbsdk/crumb.git"
+                        url = "https://github.com/crumbsdk/crumb"
                     }
                 }
             }

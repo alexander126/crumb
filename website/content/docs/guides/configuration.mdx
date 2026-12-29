@@ -32,7 +32,7 @@ const options = {
 
 By default the reporter sends a report straight from the form. Set `reviewBeforeSending: true` in the same `reporter` object to add a review step that lists the attached evidence before sending. This option is not in published rc.8.
 
-Swift uses `CrumbReporterOptions` and `.system`; Kotlin uses `CrumbReporterOptions` and `CrumbTheme.SYSTEM`. The [configuration contract](https://github.com/alexander126/crumb/blob/main/docs/contracts/sdk-configuration.md) maps names across platforms.
+Swift uses `CrumbReporterOptions` and `.system`; Kotlin uses `CrumbReporterOptions` and `CrumbTheme.SYSTEM`. The [configuration contract](https://github.com/crumbsdk/crumb/blob/main/docs/contracts/sdk-configuration.md) maps names across platforms.
 
 ## Choose evidence
 
@@ -74,7 +74,7 @@ A policy URL enables a bounded, asynchronous fetch. Until a valid policy is avai
 
 Effective context keys are the intersection of the application's allowlist and the policy allowlist. A policy cannot enable locally disabled evidence or accept an older policy version over a newer valid one.
 
-Only add your real policy URL after its response follows the [public policy schema](https://github.com/alexander126/crumb/blob/main/schemas/workspace-policy.schema.json). Do not use arbitrary endpoints: the request sends the project write key as a bearer credential to the configured destination.
+Only add your real policy URL after its response follows the [public policy schema](https://github.com/crumbsdk/crumb/blob/main/schemas/workspace-policy.schema.json). Do not use arbitrary endpoints: the request sends the project write key as a bearer credential to the configured destination.
 
 ## Invocation
 

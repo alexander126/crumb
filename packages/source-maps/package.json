@@ -17,7 +17,7 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/alexander126/crumb.git",
+    "url": "git+https://github.com/crumbsdk/crumb.git",
     "directory": "packages/source-maps"
   },
   "publishConfig": {

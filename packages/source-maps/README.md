@@ -6,7 +6,7 @@ and has no runtime dependencies.
 
 **rc.5 candidate:** confirm the exact package version is published before using
 a registry installation; source preparation alone does not establish availability. Uploads require
-a service implementing the [v1 upload contract](https://github.com/alexander126/crumb/blob/main/docs/contracts/source-map-upload.md)
+a service implementing the [v1 upload contract](https://github.com/crumbsdk/crumb/blob/main/docs/contracts/source-map-upload.md)
 and a dedicated project-scoped upload credential. A local dry-run does not
 require either. Hosted compatibility and package publication are release gates.
 
@@ -124,7 +124,7 @@ bundle and map are deliberately uploaded as private release artifacts. Review
 your build outputs, use a narrowly scoped CI credential, and keep these files
 out of public build artifacts and the app's published assets when unnecessary.
 
-See the [Metro, bare React Native and Expo/EAS guide](https://github.com/alexander126/crumb/blob/main/docs/source-maps.md)
+See the [Metro, bare React Native and Expo/EAS guide](https://github.com/crumbsdk/crumb/blob/main/docs/source-maps.md)
 for release-pipeline examples.
 
 ## Package checks and publication

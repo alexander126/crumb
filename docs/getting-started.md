@@ -10,7 +10,7 @@ earlier.
 
 ## Native iOS
 
-Use Swift Package Manager with `https://github.com/alexander126/crumb.git` at
+Use Swift Package Manager with `https://github.com/crumbsdk/crumb.git` at
 exact version `0.0.1-rc.8`, linking both CrumbCore and CrumbUI. Requires iOS 15
 or newer. SPM is preferred for new integrations. rc.8 is also on CocoaPods as
 `pod "CrumbSDK", "0.0.1-rc.8"`; CocoaPods stops accepting new versions on

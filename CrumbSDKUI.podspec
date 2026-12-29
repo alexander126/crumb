@@ -8,11 +8,11 @@ Pod::Spec.new do |spec|
     Crumb's UIKit reporter, foreground shake lifecycle, screenshot masking, and
     report-time diagnostics. It stays idle until the reporter is invoked.
   DESC
-  spec.homepage = "https://github.com/alexander126/crumb"
+  spec.homepage = "https://github.com/crumbsdk/crumb"
   spec.license = { type: "Apache-2.0", file: "LICENSE" }
   spec.authors = "Crumb contributors"
   spec.source = {
-    git: "https://github.com/alexander126/crumb.git",
+    git: "https://github.com/crumbsdk/crumb.git",
     tag: spec.version.to_s
   }
 
