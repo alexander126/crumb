@@ -58,8 +58,11 @@ request is allowed before the report has committed to the private local queue.
   invocation or an opted-in JavaScript failure. The explicitly enabled rendering
   observer is the exception: five foreground one-second numeric buckets after
   reporter installation. `start` does not sample, persist, or transmit diagnostics.
-- Text inputs and host-marked regions are rendered opaque before screenshot
-  encoding. Only the masked, bounded PNG is hashed, queued, and uploaded.
+- Password fields and host-marked regions are rendered opaque before screenshot
+  encoding, and so is every text input when `maskAllTextInputs` is on. Ordinary
+  text inputs stay visible by default. Only the final, bounded PNG is hashed,
+  queued, and uploaded. See the
+  [masking options](../contracts/screenshot-artifacts.md#masking-options).
 - Logs are prompt host snapshots, bounded by time, count, and bytes. Bearer
   values, credential-like keys, email addresses, payment-card-shaped numbers,
   URL query values, URL user information, and control characters are redacted

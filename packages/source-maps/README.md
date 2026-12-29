@@ -4,8 +4,8 @@ An explicit CI command for uploading a React Native release bundle and its
 matching source map. Requires Node.js 22 or newer. It never runs inside your app
 and has no runtime dependencies.
 
-**rc.5 candidate:** confirm the exact package version is published before using
-a registry installation; source preparation alone does not establish availability. Uploads require
+**Preview:** confirm the exact package version is published before using a registry
+installation; source preparation alone does not establish availability. Uploads require
 a service implementing the [v1 upload contract](https://github.com/crumbsdk/crumb/blob/main/docs/contracts/source-map-upload.md)
 and a dedicated project-scoped upload credential. A local dry-run does not
 require either. Hosted compatibility and package publication are release gates.
@@ -20,11 +20,10 @@ node dist/cli.js --help
 ```
 
 After an approved package release, install its exact version as a development
-dependency and use `crumb-source-maps` from a package script. For this candidate,
-that version is `@crumbsdk/source-maps@0.0.1-rc.5`. Do not resolve an unversioned
+dependency and use `crumb-source-maps` from a package script. Do not resolve an unversioned
 package on each release build.
 
-React Native rc.5 includes a pinned compatible uploader automatically. Most apps
+The React Native package includes a pinned compatible uploader automatically. Most apps
 should follow [guided setup](../../docs/react-native-setup.md) instead of adding
 this standalone development dependency. This package remains available for
 custom upload pipelines.

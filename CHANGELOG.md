@@ -5,6 +5,12 @@ Semantic Versioning while the public API is released.
 
 ## [Unreleased]
 
+## [0.0.1-rc.9] - Candidate
+
+See the [rc.9 release notes](docs/releases/0.0.1-rc.9.md). They start with the
+screenshot masking change and what to set before upgrading. Publication and final
+installation/dogfood checks remain separate release gates.
+
 ### Changed
 
 - **Screenshots are attached in full by default.** `privacy.maskAllTextInputs`
@@ -24,13 +30,17 @@ Semantic Versioning while the public API is released.
   same rule.
 - `privacy.maskScreenshotsBeforeUpload: false` now turns screenshot masking off
   completely and attaches the full screenshot, marked regions and password
-  fields included. Before, it only changed the recorded masking state and
-  marked regions were still masked. An application that set it to `false` and
-  relies on marked regions must remove that setting.
+  fields included. Before, it only changed the recorded masking state: marked
+  regions were still masked and, by default, so was every text input, password
+  fields included. An application that set it to `false` and
+  relies on any masking must remove that setting.
 - The reporter now sends a report straight from the form. The review step that
   listed the attached evidence and technical detail is skipped by default, and
   the Android form no longer shows the collected-context row. The collected
   evidence, sanitization, and the durable queue are unchanged.
+- Android: `CrumbReporterOptions` has a new constructor parameter,
+  `reviewBeforeSending`. Java callers must pass it, and a library compiled
+  against rc.8 that creates or copies the options must be rebuilt.
 - The iOS and Android reporters share one set of spacing, border, type and icon
   rules. Section labels are sentence case and small text is at least 12 pt or
   12 sp. On iOS, all reporter text follows the device's text-size setting, and
@@ -81,6 +91,8 @@ Semantic Versioning while the public API is released.
   proportional to the text. A long unbroken token, such as a percent-encoded
   payload in a log or description, could take seconds. The same characters are
   redacted as before.
+- iOS and Android: redacting credentials and header values now takes time
+  proportional to the text. What is redacted in ordinary text is unchanged.
 - A queued report that the server keeps rejecting with a retryable error no
   longer holds back the reports queued after it. It is retried after them, so
   delivery is oldest first only while no report has been rejected that way.
