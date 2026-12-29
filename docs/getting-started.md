@@ -12,9 +12,9 @@ earlier.
 
 Use Swift Package Manager with `https://github.com/crumbsdk/crumb.git` at
 exact version `0.0.1-rc.8`, linking both CrumbCore and CrumbUI. Requires iOS 15
-or newer. SPM is preferred for new integrations. rc.8 is also on CocoaPods as
-`pod "CrumbSDK", "0.0.1-rc.8"`; CocoaPods stops accepting new versions on
-2 December 2026, and versions published before then stay installable.
+or newer. Use SPM for new integrations. rc.8 is also on CocoaPods as
+`pod "CrumbSDK", "0.0.1-rc.8"`. It stays installable, but it is the last version
+there: CocoaPods stopped accepting new versions on 2 December 2026.
 
 Follow the [iOS quickstart](../website/content/docs/quickstarts/ios.mdx) for
 installation, startup, invocation, masking, verification and troubleshooting.

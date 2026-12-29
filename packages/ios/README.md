@@ -6,11 +6,12 @@ and report upload.
 
 ## Install in an application
 
-The current public preview is `0.0.1-rc.3`.
+The current public preview is `0.0.1-rc.8`.
 
 - Swift Package Manager (preferred): add `https://github.com/crumbsdk/crumb.git` at the
   exact release and link both `CrumbCore` and `CrumbUI`.
-- CocoaPods: add `pod "CrumbSDK", "0.0.1-rc.3"`.
+- CocoaPods: add `pod "CrumbSDK", "0.0.1-rc.8"`. This is the last version there;
+  later versions need Swift Package Manager.
 
 The supported target is iOS 15 or newer. Follow the
 [native iOS installation guide](../../docs/getting-started.md#native-ios) for a

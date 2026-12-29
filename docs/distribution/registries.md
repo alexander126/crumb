@@ -33,12 +33,14 @@ public half must be published to a key server supported by Maven Central.
 Run the workflow manually with:
 
 1. the exact release tag;
-2. `both`, `cocoapods`, or `maven` as the registry target; and
+2. `maven` as the registry target, which is the default; and
 3. the exact confirmation text `publish <tag>`.
 
-The workflow checks out the tag rather than the branch tip. CocoaPods publishes
-Core, UI, and the umbrella pod in dependency order and waits for each new spec
-to become available. Maven Central receives one signed bundle containing all
+Do not choose `cocoapods` or `both` for a new version. CocoaPods trunk rejects
+new versions, so that job fails; see [CocoaPods trunk is
+read-only](#cocoapods-trunk-is-read-only).
+
+The workflow checks out the tag rather than the branch tip. Maven Central receives one signed bundle containing all
 three Android artifacts, sources, documentation, POM metadata, Gradle
 module metadata, signatures, and required checksums.
 
@@ -49,9 +51,29 @@ resolve its JavaScript crash handoff without it; the repository's own example
 resolves the native projects directly, so this is the one gap a local build
 does not surface.
 
-After publication, the workflow waits for registry propagation. It reads the
-canonical CocoaPods metadata and builds a clean Android consumer using Maven
-Central rather than the locally staged repository.
+After publication, the workflow waits for registry propagation and builds a
+clean Android consumer using Maven Central rather than the locally staged
+repository.
+
+## npm trusted publishers
+
+Both npm packages publish through a GitHub Actions trusted publisher, without a
+stored npm token. The package owner configures each one in the package's npm
+settings:
+
+| Package | Organization | Repository | Workflow filename | Environment |
+| --- | --- | --- | --- | --- |
+| `@crumbsdk/react-native` | `crumbsdk` | `crumb` | `react-native-npm-publish.yml` | none |
+| `@crumbsdk/source-maps` | `crumbsdk` | `crumb` | `source-maps-npm-publish.yml` | none |
+
+Each must allow `npm publish`. npm does not check these values when they are
+saved, so a wrong one fails only when the workflow publishes.
+
+A new trusted publisher [expires unless a publish succeeds within two
+days](https://docs.npmjs.com/trusted-publishers). Before publishing, open both
+packages' settings. If an entry has expired, delete it and create it again with
+the values above. The first successful publish validates it, and it no longer
+expires.
 
 ## Local bundle rehearsal
 
@@ -66,13 +88,16 @@ The generated bundle is written beneath `dist/registry/maven/<version>/` and is
 ignored by Git. Never commit signing keys, registry tokens, or generated
 publication bundles.
 
-## CocoaPods trunk transition
+## CocoaPods trunk is read-only
 
-CocoaPods trunk is scheduled to become read-only on 2 December 2026, with a
-rehearsal on 1–7 November. Existing publications remain installable. New native
-iOS integrations should use SPM. CocoaPods publication is a legacy compatibility
-channel, not a prerequisite for future SPM or npm releases. Select `maven`, not
-`both`, when publishing native registries after the freeze.
+[CocoaPods trunk became read-only](https://blog.cocoapods.org/CocoaPods-Specs-Repo/)
+on 2 December 2026. `0.0.1-rc.8` is the last Crumb version published there. It
+and earlier published versions stay installable, but they receive no updates.
+
+Native iOS releases after rc.8 are available through Swift Package Manager only.
+React Native is unaffected: the npm package bundles Crumb's iOS sources and
+local podspecs, and CocoaPods builds them without trunk. The podspecs therefore
+stay in the repository and in the release checks.
 
 ### PLCrashReporter and the native pods
 

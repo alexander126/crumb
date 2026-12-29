@@ -154,7 +154,7 @@
     "version": "0.63.0"
   },
   "dependencies": {
-    "@crumbsdk/source-maps": "0.0.1-rc.4",
+    "@crumbsdk/source-maps": "0.0.1-rc.8",
     "xcode": "3.0.1"
   },
   "bin": {
