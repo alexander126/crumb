@@ -5,6 +5,12 @@ Semantic Versioning while the public API is released.
 
 ## [Unreleased]
 
+## [0.0.1-rc.9] - Candidate
+
+See the [rc.9 release notes](docs/releases/0.0.1-rc.9.md). They start with the
+screenshot masking change and what to set before upgrading. Publication and final
+installation/dogfood checks remain separate release gates.
+
 ### Changed
 
 - **Screenshots are attached in full by default.** `privacy.maskAllTextInputs`
@@ -81,6 +87,8 @@ Semantic Versioning while the public API is released.
   proportional to the text. A long unbroken token, such as a percent-encoded
   payload in a log or description, could take seconds. The same characters are
   redacted as before.
+- iOS and Android: redacting credentials and header values now takes time
+  proportional to the text. What is redacted in ordinary text is unchanged.
 - A queued report that the server keeps rejecting with a retryable error no
   longer holds back the reports queued after it. It is retried after them, so
   delivery is oldest first only while no report has been rejected that way.
