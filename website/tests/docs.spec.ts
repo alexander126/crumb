@@ -127,3 +127,22 @@ test("dark mode stays readable", async ({ page }) => {
       .evaluate((el) => getComputedStyle(el).backgroundColor),
   ).not.toBe("rgb(255, 255, 255)");
 });
+
+test("search engines get a sitemap, robots file and canonical URLs", async ({
+  page,
+  request,
+}) => {
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
+  expect(urls).toContain("https://docs.crumbsdk.com/docs/quickstarts/ios/");
+  expect(await (await request.get("/robots.txt")).text()).toContain(
+    "Sitemap: https://docs.crumbsdk.com/sitemap.xml",
+  );
+  for (const url of urls) {
+    await page.goto(new URL(url).pathname);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      "href",
+      url,
+    );
+  }
+});

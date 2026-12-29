@@ -60,8 +60,13 @@ export async function generateMetadata(
   if (!page) notFound();
 
   return {
-    title: page.data.title,
+    // "iOS" alone says little in a search result.
+    title:
+      page.slugs[0] === "quickstarts"
+        ? `${page.data.title} bug reporting SDK setup`
+        : page.data.title,
     description: page.data.description,
+    alternates: { canonical: page.url },
     openGraph: {
       images: getPageImageUrl(page).url,
     },

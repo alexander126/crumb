@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Provider } from "@/components/provider";
+import { siteUrl } from "@/lib/shared";
 import "@fontsource/space-grotesk/latin-500.css";
 import "@fontsource/space-grotesk/latin-600.css";
 import "@fontsource/ibm-plex-sans/latin-400.css";
@@ -8,7 +9,7 @@ import "@fontsource/ibm-plex-sans/latin-600.css";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import "./global.css";
 export const metadata: Metadata = {
-  metadataBase: new URL("https://docs.crumbsdk.com"),
+  metadataBase: new URL(siteUrl),
   title: {
     default: "Crumb Docs — useful reports start here",
     template: "%s | Crumb Docs",
