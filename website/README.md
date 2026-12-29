@@ -37,7 +37,7 @@ source maps or application bundles. Examples use synthetic values and require
 the reader's own project setup. Navigation order lives in `meta.json` files.
 
 The build includes `/llms.txt`, `/llms-full.txt` and per-page Markdown exports
-under `/llms.mdx/docs/`. Those routes use the same explicit public collection.
+under `/llms.mdx/docs/`, plus `/sitemap.xml` and `/robots.txt`. Those routes use the same explicit public collection.
 The source-map guide describes the CLI preview without assuming publication.
 
 ## Validation

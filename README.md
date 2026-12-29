@@ -4,6 +4,8 @@ Crumb is a native-first mobile issue-reporting SDK. Its first production slice
 turns an explicit user report into a privacy-safe diagnostic packet that an
 engineer can inspect without asking the reporter to recreate basic context.
 
+[Website](https://www.crumbsdk.com/) · [Documentation](https://docs.crumbsdk.com/) · [Changelog](CHANGELOG.md)
+
 > **Published preview: 0.0.1-rc.8.** Native iOS no longer includes
 > PLCrashReporter, and the CocoaPods pods are published again. Reports and APIs
 > are unchanged from rc.7; see the [release notes](docs/releases/0.0.1-rc.8.md).

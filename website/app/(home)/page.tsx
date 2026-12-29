@@ -1,5 +1,7 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight, ArrowRight } from "lucide-react";
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 const platforms = [
   {
     number: "01",
