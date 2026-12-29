@@ -4,15 +4,17 @@ The official Nitro Module adapter for Crumb. It is intentionally thin: the
 published Swift and Kotlin SDKs continue to own reporter presentation,
 screenshot masking, diagnostics, durable storage, and upload.
 
-## rc.8 setup
+## Upgrading to rc.9
 
-`0.0.1-rc.8` needs no code or configuration change from rc.7. The adapter now
-carries the native thread-stack capture that the core SDK used to hold, so run
-`pod install` again and rebuild. When upgrading from rc.6 or earlier, read the
+**From `0.0.1-rc.9`, screenshots show ordinary text inputs by default.** Password
+fields and marked regions are still masked. To keep masking every text input, set
+`privacy: { maskAllTextInputs: true }` before upgrading. Reports are also sent
+straight from the form, without a review step. Read the
+[release notes](../../docs/releases/0.0.1-rc.9.md) first, then run `pod install`
+again and rebuild. When upgrading from rc.6 or earlier, read the
 [rc.7 migration notes](../../docs/releases/0.0.1-rc.7.md) first: reports queued
 before that upgrade are not uploaded automatically.
-See the [setup guide](../../docs/react-native-setup.md) and
-[release notes](../../docs/releases/0.0.1-rc.8.md). This is a prerelease, not stable
+See the [setup guide](../../docs/react-native-setup.md). This is a prerelease, not stable
 0.0.1. The source-map uploader installs automatically; its exact
 version is pinned intentionally and stays outside the app runtime.
 
@@ -32,8 +34,11 @@ using your app’s package manager. Preserve the native setup below when upgradi
 from rc.3:
 
 ```sh
-npm install @crumbsdk/react-native@0.0.1-rc.8 react-native-nitro-modules@0.37.1
+npm install --save-exact @crumbsdk/react-native@next react-native-nitro-modules@0.37.1
 ```
+
+The `next` channel holds the current preview, and `--save-exact` pins the version
+it resolves to. Do not use `latest` yet: it is an older preview.
 
 From the app directory, `npx --no-install crumb setup` previews guided native
 configuration and optional source-map hooks; review its changes before rebuilding.
