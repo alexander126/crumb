@@ -13,8 +13,8 @@ carries the native thread-stack capture that the core SDK used to hold, so run
 before that upgrade are not uploaded automatically.
 See the [setup guide](../../docs/react-native-setup.md) and
 [release notes](../../docs/releases/0.0.1-rc.8.md). This is a prerelease, not stable
-0.0.1. The source-map uploader installs automatically; its compatible exact rc.4
-dependency is intentional and stays outside the app runtime.
+0.0.1. The source-map uploader installs automatically; its exact
+version is pinned intentionally and stays outside the app runtime.
 
 ## Requirements
 
