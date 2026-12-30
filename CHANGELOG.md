@@ -5,6 +5,11 @@ Semantic Versioning while the public API is released.
 
 ## [Unreleased]
 
+### Fixed
+
+- iOS screenshots no longer show grey bands inside bordered React Native views
+  and text inputs. Masking is unchanged.
+
 ## [0.0.1-rc.9] - Candidate
 
 See the [rc.9 release notes](docs/releases/0.0.1-rc.9.md). They start with the

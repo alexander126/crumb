@@ -186,6 +186,81 @@ struct CrumbScreenshotArtifactTests {
         #expect(!isMasked(securePoint, in: shown))
     }
 
+    /// React Native draws a border as a tiny image on a layer and stretches only
+    /// its middle with `contentsCenter`.
+    @MainActor
+    @Test(arguments: [2.0, 3.0])
+    func stretchableBorderLayersAreCapturedAsTheyAppear(imageScale: CGFloat) throws {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 240, height: 480))
+        let host = UIViewController()
+        host.view.backgroundColor = .white
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = imageScale
+        format.opaque = false
+        let border = UIGraphicsImageRenderer(size: CGSize(width: 3, height: 3), format: format).image { renderer in
+            UIColor.black.setFill()
+            renderer.fill(CGRect(x: 0, y: 0, width: 3, height: 3))
+            renderer.cgContext.clear(CGRect(x: 1, y: 1, width: 1, height: 1))
+        }
+        let borderImage = try #require(border.cgImage)
+        let contentsCenter = CGRect(x: 1.0 / 3, y: 1.0 / 3, width: 1.0 / 3, height: 1.0 / 3)
+
+        func borderedView(_ frame: CGRect) -> (view: UIView, layer: CALayer) {
+            let view = UIView(frame: frame)
+            let layer = CALayer()
+            layer.frame = view.bounds
+            layer.contents = borderImage
+            layer.contentsScale = imageScale
+            layer.contentsCenter = contentsCenter
+            view.layer.addSublayer(layer)
+            host.view.addSubview(view)
+            return (view, layer)
+        }
+        let plain = borderedView(CGRect(x: 20, y: 100, width: 200, height: 60))
+        let marked = borderedView(CGRect(x: 20, y: 200, width: 200, height: 60))
+        marked.view.crumbMaskInScreenshots = true
+        host.view.layoutIfNeeded()
+
+        let artifact = try #require(CrumbScreenshotArtifactPipeline.capture(
+            window: window,
+            capture: CrumbCaptureOptions(maximumScreenshotDimension: 1_440, maximumScreenshotBytes: 1_048_576),
+            privacy: CrumbPrivacyOptions()
+        ))
+        let pixels = try #require(EncodedPixels(artifact.encodedData))
+        let pixelsPerPoint = CGFloat(pixels.width) / 240
+        func color(_ x: CGFloat, _ y: CGFloat) -> ColorComponents {
+            pixels.color(x: Int(x * pixelsPerPoint), y: Int(y * pixelsPerPoint))
+        }
+
+        // The border itself is drawn, one point wide, on every side.
+        #expect(isBlack(color(20.5, 130)))
+        #expect(isBlack(color(219.5, 130)))
+        #expect(isBlack(color(120, 100.5)))
+        #expect(isBlack(color(120, 159.5)))
+        // Everything inside it keeps the background, right up to the border.
+        for point in [(24.0, 130.0), (40, 130), (70, 130), (120, 130), (200, 130), (216, 130), (120, 104), (120, 156)] {
+            let sample = color(point.0, point.1)
+            let isBackground = sample.red > 0.97 && sample.green > 0.97 && sample.blue > 0.97
+            #expect(isBackground, "banding at \(point)")
+        }
+        // A marked region is still covered completely.
+        #expect(artifact.maskedViewCount == 1)
+        for point in [(21.0, 230.0), (40, 230), (120, 230), (219, 230)] {
+            #expect(isBlack(color(point.0, point.1)))
+        }
+        // The application's own layers are left exactly as they were.
+        for layer in [plain.layer, marked.layer] {
+            let keepsItsImage = CFEqual(layer.contents as CFTypeRef, borderImage)
+            #expect(keepsItsImage)
+            #expect(layer.contentsCenter == contentsCenter)
+            #expect(layer.contentsScale == imageScale)
+        }
+    }
+
     /// Maps a point in the 240-point-wide test window onto the encoded preview.
     private func scaled(_ point: CGPoint, in image: UIImage) -> CGPoint {
         let scale = image.size.width / 240
@@ -215,6 +290,44 @@ struct CrumbScreenshotArtifactTests {
             blue: Double(pixel[2]) / 255,
             alpha: Double(pixel[3]) / 255
         )
+    }
+
+    /// Reads single pixels of the encoded PNG, without resampling it.
+    private struct EncodedPixels {
+        let width: Int
+        private let bytes: [UInt8]
+
+        init?(_ data: Data) {
+            guard let image = UIImage(data: data)?.cgImage,
+                  let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+            var buffer = [UInt8](repeating: 0, count: image.width * image.height * 4)
+            let drawn = buffer.withUnsafeMutableBytes { raw -> Bool in
+                guard let context = CGContext(
+                    data: raw.baseAddress,
+                    width: image.width,
+                    height: image.height,
+                    bitsPerComponent: 8,
+                    bytesPerRow: image.width * 4,
+                    space: space,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                ) else { return false }
+                context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+                return true
+            }
+            guard drawn else { return nil }
+            width = image.width
+            bytes = buffer
+        }
+
+        func color(x: Int, y: Int) -> ColorComponents {
+            let offset = (y * width + x) * 4
+            return ColorComponents(
+                red: Double(bytes[offset]) / 255,
+                green: Double(bytes[offset + 1]) / 255,
+                blue: Double(bytes[offset + 2]) / 255,
+                alpha: Double(bytes[offset + 3]) / 255
+            )
+        }
     }
 
     private struct ColorComponents {
