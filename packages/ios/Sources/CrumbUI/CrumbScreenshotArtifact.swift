@@ -44,6 +44,10 @@ package enum CrumbScreenshotArtifactPipeline {
     ) -> CrumbScreenshotArtifact? {
         guard window.bounds.width > 0, window.bounds.height > 0 else { return nil }
 
+        // Rendering runs pending layout, which can add views. It has to come
+        // first, so that a sensitive view added there is masked as well.
+        window.layoutIfNeeded()
+
         // `maskScreenshotsBeforeUpload` is the master switch. A host that turns
         // it off asked for the full screenshot, so secure-entry fields,
         // automatic text-input regions and host-marked regions all stay visible.
@@ -117,12 +121,13 @@ package enum CrumbScreenshotArtifactPipeline {
     /// original contents are back before the transaction ends, so nothing
     /// changes on screen.
     private static func renderWithCrispBorders(_ root: CALayer, in context: CGContext) {
-        // `render(in:)` runs pending layout and display too. Here they have to
-        // come first: assigning `contents` cancels a pending display, and the
-        // application would keep showing its old content.
-        root.layoutIfNeeded()
+        // Collecting runs the pending displays that `render(in:)` would run.
+        // Assigning `contents` cancels a pending display, and the application
+        // would keep showing its old content, so a layer that was invalidated
+        // again in the meantime is left alone.
         var borders: [StretchableBorder] = []
         collectStretchableBorders(in: root, root: root, into: &borders)
+        borders.removeAll { $0.layer.needsDisplay() }
         let originals = borders.map { (contents: $0.layer.contents, center: $0.layer.contentsCenter) }
 
         CATransaction.begin()
@@ -130,13 +135,16 @@ package enum CrumbScreenshotArtifactPipeline {
         defer {
             for (border, original) in zip(borders, originals) {
                 // Rendering can run application code. Whatever it assigned is
-                // newer than the original, so only our own values are undone.
+                // newer than the original, so only our own values are undone,
+                // and a display it asked for still has to happen.
+                let needsDisplay = border.layer.needsDisplay()
                 if let contents = border.layer.contents as AnyObject?, contents === border.image {
                     border.layer.contents = original.contents
                 }
                 if border.layer.contentsCenter == border.center {
                     border.layer.contentsCenter = original.center
                 }
+                if needsDisplay { border.layer.setNeedsDisplay() }
             }
             CATransaction.commit()
         }

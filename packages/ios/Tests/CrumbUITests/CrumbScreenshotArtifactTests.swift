@@ -299,7 +299,7 @@ struct CrumbScreenshotArtifactTests {
             #expect(isRed, "old border at \(y)")
         }
         for y in [130.0, 230] {
-            #expect(isWhite(pixels.color(at: CGPoint(x: 60, y: y))), "banding at \(y)")
+            #expect(isWhite(pixels.color(at: CGPoint(x: 24, y: y))), "banding at \(y)")
         }
         for (layer, latest) in [
             (displayed.layer, displayed.latest), (laidOut.layer, laidOut.latest), (late.layer, late.latest)
@@ -308,6 +308,73 @@ struct CrumbScreenshotArtifactTests {
             #expect(showsLatest)
             #expect(layer.contentsCenter == borderCenter)
         }
+    }
+
+    /// Nothing else in the window asks for layout or display here.
+    @MainActor
+    @Test
+    func pendingLayoutRunsBeforeTheScreenshotIsTaken() throws {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 240, height: 480))
+        let host = UIViewController()
+        host.view.backgroundColor = .white
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        let bordered = LaidOutBorderView(frame: CGRect(x: 20, y: 100, width: 200, height: 60))
+        let container = LateSecureFieldView(frame: CGRect(x: 20, y: 200, width: 200, height: 60))
+        host.view.addSubview(bordered)
+        host.view.addSubview(container)
+        window.layoutIfNeeded()
+
+        bordered.color = .red
+        bordered.setNeedsLayout()
+        container.showsField = true
+        container.setNeedsLayout()
+
+        let artifact = try #require(CrumbScreenshotArtifactPipeline.capture(
+            window: window,
+            capture: CrumbCaptureOptions(maximumScreenshotDimension: 1_440, maximumScreenshotBytes: 1_048_576),
+            privacy: CrumbPrivacyOptions()
+        ))
+        let pixels = try #require(EncodedPixels(artifact.encodedData))
+        #expect(isWhite(pixels.color(at: CGPoint(x: 24, y: 130))))
+        // The password field did not exist before the capture started.
+        #expect(artifact.maskedViewCount == 1)
+        #expect(artifact.maskingState == .applied)
+        #expect(isBlack(pixels.color(at: CGPoint(x: 120, y: 230))))
+    }
+
+    /// One view's drawing can ask an earlier view to draw again.
+    @MainActor
+    @Test
+    func displayRequestedDuringTheCaptureStillHappens() throws {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 240, height: 480))
+        let host = UIViewController()
+        host.view.backgroundColor = .white
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        let first = DisplayedBorderView(frame: CGRect(x: 20, y: 100, width: 200, height: 60))
+        let second = DisplayedBorderView(frame: CGRect(x: 20, y: 200, width: 200, height: 60))
+        for view in [first, second] {
+            host.view.addSubview(view)
+            view.layer.setNeedsDisplay()
+            view.layer.displayIfNeeded()
+        }
+        let old = first.latest
+        second.onDisplay = {
+            first.color = .red
+            first.layer.setNeedsDisplay()
+        }
+        second.layer.setNeedsDisplay()
+
+        _ = try capturePixels(of: window)
+        first.layer.displayIfNeeded()
+        let drewAgain = first.latest !== old
+        #expect(drewAgain)
+        let showsLatest = CFEqual(first.layer.contents as CFTypeRef, first.latest)
+        #expect(showsLatest)
+        #expect(first.layer.contentsCenter == borderCenter)
     }
 
     /// A container in a scroll view can be far taller than the screen.
@@ -372,7 +439,7 @@ struct CrumbScreenshotArtifactTests {
         host.view.layer.addSublayer(layer)
 
         let pixels = try capturePixels(of: window)
-        for x in stride(from: 22.0, to: 219, by: 12) {
+        for x in Array(stride(from: 22.0, to: 217, by: 12)) + [218.5, 219.5] {
             #expect(isWhite(pixels.color(at: CGPoint(x: x, y: 130))), "hidden pixels at \(x)")
         }
     }
@@ -498,12 +565,14 @@ private func setBorder(_ image: CGImage, on layer: CALayer) {
 /// Assigns its border when the layer displays, like React Native's older views.
 private final class DisplayedBorderView: UIView {
     var color = UIColor.black
+    var onDisplay: (() -> Void)?
     private(set) var latest: CGImage?
 
     override func display(_ layer: CALayer) {
         guard let image = borderImage(color) else { return }
         latest = image
         setBorder(image, on: layer)
+        onDisplay?()
     }
 }
 
@@ -536,6 +605,20 @@ private final class LaidOutBorderView: UIView {
         guard let image = borderImage(color) else { return }
         latest = image
         setBorder(image, on: layer)
+    }
+}
+
+/// Adds a password field while it lays itself out, like a list that reloads.
+private final class LateSecureFieldView: UIView {
+    var showsField = false
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard showsField, subviews.isEmpty else { return }
+        let field = UITextField(frame: bounds)
+        field.isSecureTextEntry = true
+        field.backgroundColor = .green
+        addSubview(field)
     }
 }
 #endif
