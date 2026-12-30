@@ -1,8 +1,8 @@
 # Guided React Native and Expo setup
 
-This guide targets published `@crumbsdk/react-native@0.0.1-rc.8`. Guided setup
+This guide targets published `@crumbsdk/react-native@0.0.1-rc.9`. Guided setup
 first shipped in rc.5 and is absent from rc.4. See the
-[rc.8 release notes](releases/0.0.1-rc.8.md) and rebuild after upgrading.
+[rc.9 release notes](releases/0.0.1-rc.9.md) and rebuild after upgrading.
 
 ## Install, configure, verify
 

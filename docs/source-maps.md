@@ -2,7 +2,7 @@
 
 The [source-map CLI](../packages/source-maps/README.md) and
 [v1 upload contract](contracts/source-map-upload.md) bind release artifacts to
-an exact crash release. The standalone CLI is published as `@crumbsdk/source-maps@0.0.1-rc.8`.
+an exact crash release. The standalone CLI is published as `@crumbsdk/source-maps@0.0.1-rc.9`.
 Most apps should use [guided setup](react-native-setup.md), which uploads
 automatically through the React Native package. These advanced instructions describe
 the build inputs to prepare; they do not enable native crash capture.
