@@ -51,22 +51,24 @@ package enum CrumbScreenshotArtifactPipeline {
         // `maskScreenshotsBeforeUpload` is the master switch. A host that turns
         // it off asked for the full screenshot, so secure-entry fields,
         // automatic text-input regions and host-marked regions all stay visible.
-        let maskViews = privacy.maskScreenshotsBeforeUpload
-            ? sensitiveViews(in: window, includeTextInputs: privacy.maskAllTextInputs)
-            : []
-        // The recorded state is a claim about this image. It says "masked"
-        // only when something was to be hidden here: every text input, a
-        // secure-entry field, or a region the host marked on this screen. A
-        // full screenshot taken with the defaults is recorded as not masked.
-        let maskingConfigured = privacy.maskScreenshotsBeforeUpload
-            && (privacy.maskAllTextInputs || !maskViews.isEmpty)
-
+        func viewsToMask() -> [UIView] {
+            privacy.maskScreenshotsBeforeUpload
+                ? sensitiveViews(in: window, includeTextInputs: privacy.maskAllTextInputs)
+                : []
+        }
+        var maskViews = viewsToMask()
         let format = UIGraphicsImageRendererFormat()
         format.scale = window.screen.scale
         format.opaque = true
         var maskedViewCount = 0
         let rendered = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { renderer in
             renderWithCrispBorders(window.layer, in: renderer.cgContext)
+            // The application's drawing code runs during the render and can
+            // add views too. The first list stays, because a view that is no
+            // longer sensitive may have been drawn while it was.
+            for view in viewsToMask() where !maskViews.contains(where: { $0 === view }) {
+                maskViews.append(view)
+            }
             renderer.cgContext.setFillColor(UIColor.black.cgColor)
             for view in maskViews where isVisible(view) {
                 let frame = view.convert(view.bounds, to: window)
@@ -77,6 +79,13 @@ package enum CrumbScreenshotArtifactPipeline {
                 maskedViewCount += 1
             }
         }
+
+        // The recorded state is a claim about this image. It says "masked"
+        // only when something was to be hidden here: every text input, a
+        // secure-entry field, or a region the host marked on this screen. A
+        // full screenshot taken with the defaults is recorded as not masked.
+        let maskingConfigured = privacy.maskScreenshotsBeforeUpload
+            && (privacy.maskAllTextInputs || !maskViews.isEmpty)
 
         guard let encoded = encode(
             rendered,

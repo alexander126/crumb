@@ -9,7 +9,7 @@ Semantic Versioning while the public API is released.
 
 - iOS screenshots no longer show grey bands inside bordered React Native views
   and text inputs.
-- iOS screenshot masking now covers sensitive views that a pending layout adds
+- iOS screenshot masking now covers sensitive views that the app adds
   just as the screenshot is taken. They could be captured unmasked before.
 
 ## [0.0.1-rc.9] - Candidate

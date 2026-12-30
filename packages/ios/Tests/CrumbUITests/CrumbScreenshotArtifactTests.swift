@@ -344,6 +344,43 @@ struct CrumbScreenshotArtifactTests {
         #expect(isBlack(pixels.color(at: CGPoint(x: 120, y: 230))))
     }
 
+    /// Drawing code can add a view after the window was laid out.
+    @MainActor
+    @Test
+    func sensitiveViewsAddedWhileDrawingAreMasked() throws {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 240, height: 480))
+        let host = UIViewController()
+        host.view.backgroundColor = .white
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        let earlier = UIView(frame: CGRect(x: 20, y: 100, width: 200, height: 60))
+        let drawn = DisplayedBorderView(frame: CGRect(x: 20, y: 200, width: 200, height: 60))
+        host.view.addSubview(earlier)
+        host.view.addSubview(drawn)
+        window.layoutIfNeeded()
+        drawn.onDisplay = {
+            guard earlier.subviews.isEmpty else { return }
+            let field = UITextField(frame: earlier.bounds)
+            field.isSecureTextEntry = true
+            field.backgroundColor = .green
+            earlier.addSubview(field)
+        }
+        drawn.layer.setNeedsDisplay()
+
+        let artifact = try #require(CrumbScreenshotArtifactPipeline.capture(
+            window: window,
+            capture: CrumbCaptureOptions(maximumScreenshotDimension: 1_440, maximumScreenshotBytes: 1_048_576),
+            privacy: CrumbPrivacyOptions()
+        ))
+        #expect(earlier.subviews.count == 1)
+        #expect(artifact.maskedViewCount == 1)
+        #expect(artifact.maskingState == .applied)
+        #expect(artifact.manifest.redactionState == "masked")
+        let pixels = try #require(EncodedPixels(artifact.encodedData))
+        #expect(isBlack(pixels.color(at: CGPoint(x: 120, y: 130))))
+    }
+
     /// One view's drawing can ask an earlier view to draw again.
     @MainActor
     @Test
