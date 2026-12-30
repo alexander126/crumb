@@ -70,26 +70,26 @@ accepted because it can move during verification.
 
 ## Current public installation
 
-Release candidate `0.0.1-rc.8` is public through Swift Package Manager,
-CocoaPods and Maven Central. Pin the exact prerelease while evaluating the SDK; stable `0.0.1` has
+Release candidate `0.0.1-rc.9` is public through Swift Package Manager
+and Maven Central. Pin the exact prerelease while evaluating the SDK; stable `0.0.1` has
 not been published.
 
 ```swift
 .package(
     url: "https://github.com/crumbsdk/crumb.git",
-    exact: "0.0.1-rc.8"
+    exact: "0.0.1-rc.9"
 )
 ```
 
 Link both CrumbCore and CrumbUI. For Android:
 
 ```kotlin
-implementation("com.crumbsdk:crumb-ui:0.0.1-rc.8")
+implementation("com.crumbsdk:crumb-ui:0.0.1-rc.9")
 ```
 
-CocoaPods users install `pod "CrumbSDK", "0.0.1-rc.8"`. New native iOS
-integrations should use SPM: CocoaPods trunk has been read-only since
-2 December 2026, so rc.8 is the last Crumb version there. React Native/Expo rc.8 bundles the iOS sources
+rc.9 is not on CocoaPods. Trunk has been read-only since 2 December 2026, so
+`pod "CrumbSDK", "0.0.1-rc.8"` is the last version there, and native iOS apps
+need SPM for rc.9. React Native/Expo rc.9 bundles the iOS sources
 and uses its supplied Podfile helper or Expo config plugin; it does not install
 Crumb from CocoaPods trunk.
 See the [current quickstarts](../../website/content/docs/index.mdx).

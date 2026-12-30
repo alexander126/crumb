@@ -1,27 +1,28 @@
 # Install Crumb
 
-The published preview is **0.0.1-rc.8**. The full public documentation now lives
+The published preview is **0.0.1-rc.9**. The full public documentation now lives
 in the [Fumadocs site](../website/README.md), with three quickstarts and separate
 feature guides. Preview features on the SDK main branch are not necessarily in
 the published packages; check [release availability](../website/content/docs/releases.mdx).
-See the [rc.8 release notes](releases/0.0.1-rc.8.md) when upgrading, and the
+rc.9 no longer masks ordinary text inputs in screenshots by default. Read the
+[rc.9 release notes](releases/0.0.1-rc.9.md) before upgrading, and the
 [rc.7 migration notes](releases/0.0.1-rc.7.md) first when coming from rc.6 or
 earlier.
 
 ## Native iOS
 
 Use Swift Package Manager with `https://github.com/crumbsdk/crumb.git` at
-exact version `0.0.1-rc.8`, linking both CrumbCore and CrumbUI. Requires iOS 15
-or newer. Use SPM for new integrations. rc.8 is also on CocoaPods as
-`pod "CrumbSDK", "0.0.1-rc.8"`. It stays installable, but it is the last version
-there: CocoaPods stopped accepting new versions on 2 December 2026.
+exact version `0.0.1-rc.9`, linking both CrumbCore and CrumbUI. Requires iOS 15
+or newer. rc.9 is available through SPM only. The last version on CocoaPods is
+`pod "CrumbSDK", "0.0.1-rc.8"`, which stays installable: CocoaPods stopped
+accepting new versions on 2 December 2026.
 
 Follow the [iOS quickstart](../website/content/docs/quickstarts/ios.mdx) for
 installation, startup, invocation, masking, verification and troubleshooting.
 
 ## Native Android
 
-Add `com.crumbsdk:crumb-ui:0.0.1-rc.8` from Maven Central. Requires Android API
+Add `com.crumbsdk:crumb-ui:0.0.1-rc.9` from Maven Central. Requires Android API
 26 or newer and Java 17 bytecode.
 
 Follow the [Android quickstart](../website/content/docs/quickstarts/android.mdx)
@@ -33,12 +34,12 @@ single-process, so the SDK refuses to run in a secondary process declared with
 
 ## React Native
 
-Install `@crumbsdk/react-native@0.0.1-rc.8` with
+Install `@crumbsdk/react-native@0.0.1-rc.9` with
 `react-native-nitro-modules@0.37.1`. Requires React Native 0.79+, iOS 15.1+ and
 Android API 26+.
 
 Run `npx --no-install crumb setup` for guided configuration, or follow the manual
-steps in the quickstart. rc.8 bundles its iOS dependencies: Expo needs the Crumb
+steps in the quickstart. rc.9 bundles its iOS dependencies: Expo needs the Crumb
 config plugin, and bare iOS apps need the supplied Podfile helper. Rebuild the
 native app after installation. The source-map uploader is included automatically.
 

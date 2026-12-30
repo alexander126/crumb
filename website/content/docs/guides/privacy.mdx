@@ -7,6 +7,8 @@ Crumb reports are explicitly initiated by a person. The separate React Native Ja
 
 ## Screenshots are full by default
 
+This page describes rc.9 and later. Through rc.8, every native text input was masked by default. Read the [release notes](https://github.com/crumbsdk/crumb/blob/main/docs/releases/0.0.1-rc.9.md#before-you-upgrade) before upgrading.
+
 A report carries the screen as the person saw it. Apart from [password fields](#password-fields-are-masked), Crumb hides nothing in a screenshot unless your app asks it to, because a masked field is often the very thing the report is about: a search term, a form value, a half-typed message.
 
 That makes the content of a screenshot your decision. Before you distribute an enabled build, decide which screens hold something a teammate should not see, and mask those. The person reporting can always remove the screenshot before sending.
@@ -66,12 +68,12 @@ import dev.crumb.ui.maskInCrumbScreenshots
 paymentCardView.maskInCrumbScreenshots()
 ```
 
-A whole `ComposeView` or `WebView` can be marked. Crumb does not inspect individual composables or DOM elements in rc.3.
+A whole `ComposeView` or `WebView` can be marked. Crumb does not inspect individual composables or DOM elements.
 
 </Tab>
 <Tab value="React Native">
 
-There is no documented JavaScript masking wrapper in rc.3. For a custom sensitive region, use a native masking integration, mask every text input (below), or disable screenshot capture:
+There is no documented JavaScript masking wrapper. For a custom sensitive region, use a native masking integration, mask every text input (below), or disable screenshot capture:
 
 ```ts
 const options = {
@@ -95,6 +97,7 @@ To hide what people type across the whole app, turn on `maskAllTextInputs`:
 try Crumb.start(CrumbConfiguration(
     projectKey: "crumb_sdk_replace_me",
     environment: "development",
+    release: CrumbRelease(appVersion: "1.0.0", nativeBuild: "100"),
     privacy: CrumbPrivacyOptions(maskAllTextInputs: true)
 ))
 ```
@@ -106,6 +109,7 @@ try Crumb.start(CrumbConfiguration(
 CrumbConfiguration(
     projectKey = "crumb_sdk_replace_me",
     environment = "development",
+    release = CrumbRelease(appVersion = "1.0.0", nativeBuild = "100"),
     privacy = CrumbPrivacyOptions(maskAllTextInputs = true),
 )
 ```

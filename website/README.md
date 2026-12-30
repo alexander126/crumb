@@ -25,8 +25,8 @@ There are exactly three quickstarts: iOS, Android, and React Native. The React
 Native page contains Expo and bare-app setup tabs, followed by shared startup,
 invocation and verification steps. Preserve this grouping when adding content.
 
-Quickstarts use the published rc.8 prerelease. Native iOS prefers SPM, with
-CocoaPods rc.8 as the alternative. React Native/Expo rc.8
+Quickstarts use the published rc.9 prerelease. Native iOS uses SPM; CocoaPods
+stops at rc.8, so keep its tab on that version. React Native/Expo rc.9
 uses bundled native dependencies and its required setup helper/plugin. Do not
 infer future availability from a main-branch version string. Review `releases.mdx`
 and the shared page notice together when promoting a release.

@@ -5,15 +5,17 @@ description: "Know which instructions work with your installed SDK."
 
 ## Published preview
 
-The quickstarts target published **0.0.1-rc.8**, a prerelease rather than stable
-0.0.1. Native iOS uses Swift Package Manager or CocoaPods; Android uses Maven
-Central; React Native/Expo uses `@crumbsdk/react-native@0.0.1-rc.8` with Nitro
+The quickstarts target published **0.0.1-rc.9**, a prerelease rather than stable
+0.0.1. Native iOS uses Swift Package Manager; Android uses Maven
+Central; React Native/Expo uses `@crumbsdk/react-native@0.0.1-rc.9` with Nitro
 `0.37.1`.
 
-rc.8 changes how the iOS SDK is packaged and nothing else. Native iOS no longer
-includes PLCrashReporter, and the CocoaPods pods are published again. Reports,
-APIs and the Android SDK are the same as in rc.7, and support floors are
-unchanged. Read the [rc.8 release notes](https://github.com/crumbsdk/crumb/blob/main/docs/releases/0.0.1-rc.8.md)
+**rc.9 changes what screenshots show.** Ordinary text inputs are no longer masked
+by default; password fields and regions you mark still are. Set
+`maskAllTextInputs` to `true` to keep the earlier behavior. Setting
+`maskScreenshotsBeforeUpload` to `false` now turns off all masking, including
+password fields. Reports are also sent straight from the form unless you turn on
+the review step. Read the [rc.9 release notes](https://github.com/crumbsdk/crumb/blob/main/docs/releases/0.0.1-rc.9.md)
 before upgrading.
 
 When upgrading from rc.6 or earlier, read the
@@ -26,18 +28,18 @@ move to `crumb-react-native`. The
 and [rc.5](https://github.com/crumbsdk/crumb/blob/main/docs/releases/0.0.1-rc.5.md)
 notes remain available for earlier upgrades.
 
-Native iOS rc.8 is on CocoaPods as `CrumbSDK`, with `CrumbSDKCore` and
-`CrumbSDKUI`. It is the first Crumb version there since rc.3. CocoaPods
-stopped accepting new versions on 2 December 2026, so it is also the last. Use
-Swift Package Manager for a new integration and for later versions. React Native rc.8 does not install Crumb from CocoaPods; it
+rc.9 is not on CocoaPods, which stopped accepting new versions on
+2 December 2026. The last version there is rc.8, as `CrumbSDK`, with
+`CrumbSDKCore` and `CrumbSDKUI`. Native iOS apps need Swift Package Manager for
+rc.9. React Native rc.9 does not install Crumb from CocoaPods; it
 bundles its iOS dependencies and requires the Expo plugin or bare-app Podfile
 helper in the quickstart.
 
-The standalone source-map CLI is published at rc.8. The React Native package
-already includes its compatible, pinned rc.4 uploader; most apps do not need a
+The standalone source-map CLI is published at rc.9. The React Native package
+already includes its compatible, pinned rc.8 uploader; most apps do not need a
 second Crumb package. npm prereleases use `next`; use exact quickstart versions.
 
-| Capability                                                                             | Earlier rc.3             | Published rc.8                        |
+| Capability                                                                             | Earlier rc.3             | Published rc.9                        |
 | -------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------- |
 | Native reporter, foreground shake, screenshot masking, durable submission and upload   | Available                | Available                             |
 | React Native `Crumb.log` and optional warn/error console capture                       | Available                | Available                             |
@@ -48,17 +50,17 @@ second Crumb package. npm prereleases use `next`; use exact quickstart versions.
 | React Navigation, Expo Router and manual screen labels                                 | Not included             | Included; configure explicitly        |
 | React Native bundled iOS dependencies and Expo config plugin                           | Not included             | Included; configure explicitly        |
 | Guided setup and automatic release source-map hooks                                    | Not included             | Included; configure explicitly        |
-| Source-map upload CLI                                                                  | No published CLI assumed | Published rc.8; adapter includes rc.4 |
+| Source-map upload CLI                                                                  | No published CLI assumed | Published rc.9; adapter includes rc.8 |
 
-The [published rc.8 release](https://github.com/crumbsdk/crumb/releases/tag/0.0.1-rc.8),
-[React Native npm package](https://www.npmjs.com/package/@crumbsdk/react-native/v/0.0.1-rc.8)
-and [source-map CLI](https://www.npmjs.com/package/@crumbsdk/source-maps/v/0.0.1-rc.8)
+The [published rc.9 release](https://github.com/crumbsdk/crumb/releases/tag/0.0.1-rc.9),
+[React Native npm package](https://www.npmjs.com/package/@crumbsdk/react-native/v/0.0.1-rc.9)
+and [source-map CLI](https://www.npmjs.com/package/@crumbsdk/source-maps/v/0.0.1-rc.9)
 are the distribution references. A future main-branch version string does not
 establish publication.
 
 ## Using optional features
 
-Guides describe the published rc.8 preview SDK and the configuration each feature
+Guides describe the published rc.9 preview SDK and the configuration each feature
 needs. Finish the first-report quickstart before adding optional collection.
 Publication does not establish compatibility with every host app, device or
 update pipeline. Verify your own release builds and preserve explicit raw stacks
