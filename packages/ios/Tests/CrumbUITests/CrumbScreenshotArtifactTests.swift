@@ -261,6 +261,64 @@ struct CrumbScreenshotArtifactTests {
         }
     }
 
+    /// iOS 17 leaves stray pixels when it scales a greyscale image, and picks
+    /// greyscale by itself for black and grey borders.
+    @MainActor
+    @Test(arguments: [0.0, 0.8])
+    func greyBordersLeaveNoStrayPixelsInside(white: CGFloat) throws {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 240, height: 480))
+        let host = UIViewController()
+        host.view.backgroundColor = .white
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+
+        // One border below the other: every line width with every corner radius.
+        var frames: [(frame: CGRect, lineWidth: CGFloat)] = []
+        for lineWidth in [1.0, 2, 3] as [CGFloat] {
+            for radius in [0.0, 4, 8] as [CGFloat] {
+                let inset = max(lineWidth, radius)
+                let size = CGSize(width: inset * 2 + 1, height: inset * 2 + 1)
+                let format = UIGraphicsImageRendererFormat()
+                format.scale = window.screen.scale
+                format.opaque = false
+                let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                    let outer = CGRect(origin: .zero, size: size)
+                    let ring = UIBezierPath(roundedRect: outer, cornerRadius: radius)
+                    ring.append(UIBezierPath(
+                        roundedRect: outer.insetBy(dx: lineWidth, dy: lineWidth),
+                        cornerRadius: max(0, radius - lineWidth)
+                    ))
+                    ring.usesEvenOddFillRule = true
+                    UIColor(white: white, alpha: 1).setFill()
+                    ring.fill()
+                }
+                let frame = CGRect(x: 20, y: 20 + frames.count * 50, width: 200, height: 40)
+                let layer = CALayer()
+                layer.frame = frame
+                layer.contents = image.cgImage
+                layer.contentsScale = format.scale
+                layer.contentsCenter = CGRect(
+                    x: inset / size.width, y: inset / size.height, width: 1 / size.width, height: 1 / size.height
+                )
+                host.view.layer.addSublayer(layer)
+                frames.append((frame, lineWidth))
+            }
+        }
+
+        let pixels = try capturePixels(of: window)
+        for (frame, lineWidth) in frames {
+            let edge = pixels.color(at: CGPoint(x: frame.minX + 0.5, y: frame.midY))
+            #expect(abs(edge.red - white) < 0.02, "no border at \(frame)")
+            // Half a point away from the line, all the way across and down.
+            let inside = frame.insetBy(dx: lineWidth + 0.5, dy: lineWidth + 0.5)
+            let across = stride(from: inside.minX, to: inside.maxX, by: 0.5).map { CGPoint(x: $0, y: frame.midY) }
+            let down = stride(from: inside.minY, to: inside.maxY, by: 0.5).map { CGPoint(x: frame.midX, y: $0) }
+            let stray = (across + down).filter { !isWhite(pixels.color(at: $0)) }
+            #expect(stray.isEmpty, "stray pixels inside \(frame): \(stray.prefix(3))")
+        }
+    }
+
     /// `render(in:)` runs pending display and layout. Content the application
     /// assigns there has to reach the screenshot and stay on screen.
     @MainActor
