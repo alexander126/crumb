@@ -8,7 +8,7 @@ Semantic Versioning while the public API is released.
 ### Fixed
 
 - iOS screenshots no longer show grey bands inside bordered React Native views
-  and text inputs.
+  and text inputs, including black and grey borders on iOS 17.
 - iOS screenshot masking now covers sensitive views that the app adds
   just as the screenshot is taken. They could be captured unmasked before.
 

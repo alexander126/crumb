@@ -242,6 +242,11 @@ package enum CrumbScreenshotArtifactPipeline {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = false
+        // The automatic range picks a greyscale bitmap for a black or grey
+        // border, and iOS 17 leaves stray pixels when it scales into one. They
+        // would be stretched across the view. Wide colors keep their range.
+        let isWide = image.bitsPerComponent > 8 || image.colorSpace?.isWideGamutRGB == true
+        format.preferredRange = isWide ? .extended : .standard
         let padded = UIGraphicsImageRenderer(
             size: CGSize(width: width, height: height),
             format: format
