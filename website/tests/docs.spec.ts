@@ -128,6 +128,21 @@ test("dark mode stays readable", async ({ page }) => {
   ).not.toBe("rgb(255, 255, 255)");
 });
 
+test("docs link back to the main site and the stack trace tool", async ({
+  request,
+}) => {
+  for (const [path, href] of [
+    ["/", "https://www.crumbsdk.com/"],
+    ["/docs/quickstarts/ios/", "https://www.crumbsdk.com/"],
+    [
+      "/docs/guides/javascript-crashes/",
+      "https://www.crumbsdk.com/tools/react-native-stack-trace/",
+    ],
+  ]) {
+    expect(await (await request.get(path)).text()).toContain(`href="${href}"`);
+  }
+});
+
 test("search engines get a sitemap, robots file and canonical URLs", async ({
   page,
   request,
