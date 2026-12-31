@@ -5,6 +5,11 @@ Semantic Versioning while the public API is released.
 
 ## [Unreleased]
 
+## [0.0.1-rc.10] - Candidate
+
+See the [rc.10 release notes](docs/releases/0.0.1-rc.10.md). Publication and
+final installation/dogfood checks remain separate release gates.
+
 ### Fixed
 
 - iOS screenshots no longer show grey bands inside bordered React Native views
