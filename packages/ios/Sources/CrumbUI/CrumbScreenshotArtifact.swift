@@ -44,25 +44,31 @@ package enum CrumbScreenshotArtifactPipeline {
     ) -> CrumbScreenshotArtifact? {
         guard window.bounds.width > 0, window.bounds.height > 0 else { return nil }
 
+        // Rendering runs pending layout, which can add views. It has to come
+        // first, so that a sensitive view added there is masked as well.
+        window.layoutIfNeeded()
+
         // `maskScreenshotsBeforeUpload` is the master switch. A host that turns
         // it off asked for the full screenshot, so secure-entry fields,
         // automatic text-input regions and host-marked regions all stay visible.
-        let maskViews = privacy.maskScreenshotsBeforeUpload
-            ? sensitiveViews(in: window, includeTextInputs: privacy.maskAllTextInputs)
-            : []
-        // The recorded state is a claim about this image. It says "masked"
-        // only when something was to be hidden here: every text input, a
-        // secure-entry field, or a region the host marked on this screen. A
-        // full screenshot taken with the defaults is recorded as not masked.
-        let maskingConfigured = privacy.maskScreenshotsBeforeUpload
-            && (privacy.maskAllTextInputs || !maskViews.isEmpty)
-
+        func viewsToMask() -> [UIView] {
+            privacy.maskScreenshotsBeforeUpload
+                ? sensitiveViews(in: window, includeTextInputs: privacy.maskAllTextInputs)
+                : []
+        }
+        var maskViews = viewsToMask()
         let format = UIGraphicsImageRendererFormat()
         format.scale = window.screen.scale
         format.opaque = true
         var maskedViewCount = 0
         let rendered = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { renderer in
-            window.layer.render(in: renderer.cgContext)
+            renderWithCrispBorders(window.layer, in: renderer.cgContext)
+            // The application's drawing code runs during the render and can
+            // add views too. The first list stays, because a view that is no
+            // longer sensitive may have been drawn while it was.
+            for view in viewsToMask() where !maskViews.contains(where: { $0 === view }) {
+                maskViews.append(view)
+            }
             renderer.cgContext.setFillColor(UIColor.black.cgColor)
             for view in maskViews where isVisible(view) {
                 let frame = view.convert(view.bounds, to: window)
@@ -73,6 +79,13 @@ package enum CrumbScreenshotArtifactPipeline {
                 maskedViewCount += 1
             }
         }
+
+        // The recorded state is a claim about this image. It says "masked"
+        // only when something was to be hidden here: every text input, a
+        // secure-entry field, or a region the host marked on this screen. A
+        // full screenshot taken with the defaults is recorded as not masked.
+        let maskingConfigured = privacy.maskScreenshotsBeforeUpload
+            && (privacy.maskAllTextInputs || !maskViews.isEmpty)
 
         guard let encoded = encode(
             rendered,
@@ -97,6 +110,170 @@ package enum CrumbScreenshotArtifactPipeline {
             ),
             maskingState: maskingState,
             maskedViewCount: maskedViewCount
+        )
+    }
+
+    private struct StretchableBorder {
+        let layer: CALayer
+        let image: CGImage
+        let center: CGRect
+    }
+
+    /// Renders the layer tree without smearing stretchable borders.
+    ///
+    /// React Native, among others, draws a border as a tiny image whose middle
+    /// point is stretched with `contentsCenter`. On screen the middle stays
+    /// clean, but `CALayer.render(in:)` interpolates it with the border pixels
+    /// next to it and leaves grey bands inside the box. For this synchronous
+    /// render those layers get the same image with a few copies of the middle
+    /// between it and the border, so there is nothing else to blend in. The
+    /// original contents are back before the transaction ends, so nothing
+    /// changes on screen.
+    private static func renderWithCrispBorders(_ root: CALayer, in context: CGContext) {
+        // Collecting runs the pending displays that `render(in:)` would run.
+        // Assigning `contents` cancels a pending display, and the application
+        // would keep showing its old content, so a layer that was invalidated
+        // again in the meantime is left alone.
+        var borders: [StretchableBorder] = []
+        collectStretchableBorders(in: root, root: root, into: &borders)
+        borders.removeAll { $0.layer.needsDisplay() }
+        let originals = borders.map { (contents: $0.layer.contents, center: $0.layer.contentsCenter) }
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer {
+            for (border, original) in zip(borders, originals) {
+                // Rendering can run application code. Whatever it assigned is
+                // newer than the original, so only our own values are undone,
+                // and a display it asked for still has to happen.
+                let needsDisplay = border.layer.needsDisplay()
+                if let contents = border.layer.contents as AnyObject?, contents === border.image {
+                    border.layer.contents = original.contents
+                }
+                if border.layer.contentsCenter == border.center {
+                    border.layer.contentsCenter = original.center
+                }
+                if needsDisplay { border.layer.setNeedsDisplay() }
+            }
+            CATransaction.commit()
+        }
+        for border in borders {
+            border.layer.contents = border.image
+            border.layer.contentsCenter = border.center
+        }
+        root.render(in: context)
+    }
+
+    private static func collectStretchableBorders(
+        in layer: CALayer,
+        root: CALayer,
+        into borders: inout [StretchableBorder]
+    ) {
+        guard !layer.isHidden, layer.opacity > 0 else { return }
+        // A pending display can turn any layer into a stretchable one. The
+        // position is worked out last, because it walks up the whole tree.
+        if layer.needsDisplay() || isStretchable(layer),
+           layer.convert(layer.bounds, to: root).intersects(root.bounds) {
+            layer.displayIfNeeded()
+            if let border = paddedBorder(of: layer) {
+                borders.append(border)
+            }
+        }
+        for child in layer.sublayers ?? [] {
+            collectStretchableBorders(in: child, root: root, into: &borders)
+        }
+    }
+
+    private static let unitRect = CGRect(x: 0, y: 0, width: 1, height: 1)
+
+    private static func isStretchable(_ layer: CALayer) -> Bool {
+        // With a `contentsRect` only part of the image belongs to this layer.
+        layer.contentsCenter != unitRect
+            && layer.contentsRect == unitRect
+            && layer.contentsGravity == .resize
+    }
+
+    /// Returns a layer's stretchable image with its middle repeated on both
+    /// sides, or nil when the layer does not hold one. Only a middle of at most
+    /// one point qualifies: a larger one can hold a texture or gradient that
+    /// needs the system's smoothing. The size of the result does not depend on
+    /// the size of the layer.
+    private static func paddedBorder(of layer: CALayer) -> StretchableBorder? {
+        let scale = layer.contentsScale
+        guard isStretchable(layer),
+              scale > 0,
+              let contents = layer.contents as CFTypeRef?,
+              CFGetTypeID(contents) == CGImage.typeID else { return nil }
+        let image = contents as! CGImage
+
+        typealias Span = (source: Range<CGFloat>, target: Range<CGFloat>)
+        // Spans of one axis, in pixels: the fixed start, copies of the first
+        // middle pixel, the middle, copies of its last pixel, the fixed end.
+        func spans(
+            _ imageLength: Int,
+            _ middleStart: CGFloat,
+            _ middleLength: CGFloat,
+            _ layerLength: CGFloat
+        ) -> (all: [Span], middle: Range<CGFloat>)? {
+            let total = CGFloat(imageLength)
+            let start = (middleStart * total).rounded()
+            let end = ((middleStart + middleLength) * total).rounded()
+            guard start >= 0, end > start, end <= total, end - start <= scale.rounded(.up) else { return nil }
+            // The copies belong to the fixed parts, which have to fit the layer.
+            let room = (layerLength * scale - start - (total - end) - 1) / 2
+            let padding = min(4, room.rounded(.down))
+            guard padding >= 1 else { return nil }
+            let middle = (start + padding)..<(end + padding)
+            let paddedEnd = middle.upperBound + padding
+            return ([
+                (0..<start, 0..<start),
+                (start..<(start + 1), start..<middle.lowerBound),
+                (start..<end, middle),
+                ((end - 1)..<end, middle.upperBound..<paddedEnd),
+                (end..<total, paddedEnd..<(paddedEnd + total - end))
+            ], middle)
+        }
+        let center = layer.contentsCenter
+        guard let columns = spans(image.width, center.minX, center.width, layer.bounds.width),
+              let rows = spans(image.height, center.minY, center.height, layer.bounds.height),
+              let width = columns.all.last?.target.upperBound,
+              let height = rows.all.last?.target.upperBound else { return nil }
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        let padded = UIGraphicsImageRenderer(
+            size: CGSize(width: width, height: height),
+            format: format
+        ).image { renderer in
+            renderer.cgContext.interpolationQuality = .none
+            for row in rows.all where !row.source.isEmpty {
+                for column in columns.all where !column.source.isEmpty {
+                    // Cropping first keeps every pixel outside the span out of the result.
+                    guard let piece = image.cropping(to: rect(column.source, row.source)) else { continue }
+                    UIImage(cgImage: piece).draw(in: rect(column.target, row.target))
+                }
+            }
+        }.cgImage
+        guard let padded else { return nil }
+        return StretchableBorder(
+            layer: layer,
+            image: padded,
+            center: CGRect(
+                x: columns.middle.lowerBound / width,
+                y: rows.middle.lowerBound / height,
+                width: (columns.middle.upperBound - columns.middle.lowerBound) / width,
+                height: (rows.middle.upperBound - rows.middle.lowerBound) / height
+            )
+        )
+    }
+
+    private static func rect(_ x: Range<CGFloat>, _ y: Range<CGFloat>) -> CGRect {
+        CGRect(
+            x: x.lowerBound,
+            y: y.lowerBound,
+            width: x.upperBound - x.lowerBound,
+            height: y.upperBound - y.lowerBound
         )
     }
 
