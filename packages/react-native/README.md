@@ -6,9 +6,10 @@ screenshot masking, diagnostics, durable storage, and upload.
 
 ## Upgrading to rc.10
 
-rc.10 fixes iOS screenshots: grey bands inside bordered views and inputs are gone,
-and a password field added just as the screenshot is taken is now masked. No
-configuration change is needed when upgrading from rc.9.
+rc.10 fixes iOS screenshots: a password field added just as the screenshot is
+taken is now masked, and grey bands inside bordered views and inputs are gone,
+apart from a [known issue on iOS 17](../../docs/releases/0.0.1-rc.10.md#what-changes).
+No configuration change is needed when upgrading from rc.9.
 
 **From `0.0.1-rc.9`, screenshots show ordinary text inputs by default.** Password
 fields and marked regions are still masked. To keep masking every text input, set

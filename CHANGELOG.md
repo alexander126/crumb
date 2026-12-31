@@ -13,7 +13,8 @@ final installation/dogfood checks remain separate release gates.
 ### Fixed
 
 - iOS screenshots no longer show grey bands inside bordered React Native views
-  and text inputs.
+  and text inputs. On iOS 17 with a 2x screen, a band can still appear along the
+  left edge.
 - iOS screenshot masking now covers sensitive views that the app adds
   just as the screenshot is taken. They could be captured unmasked before.
 
