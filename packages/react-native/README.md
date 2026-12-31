@@ -7,8 +7,9 @@ screenshot masking, diagnostics, durable storage, and upload.
 ## Upgrading to rc.10
 
 rc.10 fixes iOS screenshots: a password field added just as the screenshot is
-taken is now masked, and grey bands inside bordered views and inputs are gone.
-See the [rc.10 release notes](../../docs/releases/0.0.1-rc.10.md). No configuration change is needed when upgrading from rc.9.
+taken is now masked, and React Native borders no longer leave grey bands inside
+views and inputs. No configuration change is needed when upgrading from rc.9. See
+the [rc.10 release notes](../../docs/releases/0.0.1-rc.10.md).
 
 **From `0.0.1-rc.9`, screenshots show ordinary text inputs by default.** Password
 fields and marked regions are still masked. To keep masking every text input, set
