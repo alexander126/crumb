@@ -4,13 +4,18 @@ The official Nitro Module adapter for Crumb. It is intentionally thin: the
 published Swift and Kotlin SDKs continue to own reporter presentation,
 screenshot masking, diagnostics, durable storage, and upload.
 
-## Upgrading to rc.9
+## Upgrading to rc.10
+
+rc.10 fixes iOS screenshots: a password field added just as the screenshot is
+taken is now masked, and React Native borders no longer leave grey bands inside
+views and inputs. No configuration change is needed when upgrading from rc.9. See
+the [rc.10 release notes](../../docs/releases/0.0.1-rc.10.md).
 
 **From `0.0.1-rc.9`, screenshots show ordinary text inputs by default.** Password
 fields and marked regions are still masked. To keep masking every text input, set
 `privacy: { maskAllTextInputs: true }` before upgrading. Reports are also sent
 straight from the form, without a review step. Read the
-[release notes](../../docs/releases/0.0.1-rc.9.md) first, then run `pod install`
+[rc.9 release notes](../../docs/releases/0.0.1-rc.9.md) first, then run `pod install`
 again and rebuild. When upgrading from rc.6 or earlier, read the
 [rc.7 migration notes](../../docs/releases/0.0.1-rc.7.md) first: reports queued
 before that upgrade are not uploaded automatically.
