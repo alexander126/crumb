@@ -45,4 +45,6 @@ A caught JavaScript exception is not automatically a fatal crash. A JavaScript d
 5. Check that there is one occurrence with the original message, release and screen, if configured.
 6. Upload the exact [bundle and source map](/docs/guides/source-maps) to resolve the original source location.
 
+To read a single minified trace without uploading anything, paste it and its source map into the [React Native stack trace tool](https://www.crumbsdk.com/tools/react-native-stack-trace/). It runs in your browser.
+
 Submitting a normal report does not test crash recovery. Likewise, successful source-map upload alone does not prove the crash resolves to the correct line. Verify the resulting report.
