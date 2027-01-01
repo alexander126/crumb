@@ -4,12 +4,15 @@ The official Nitro Module adapter for Crumb. It is intentionally thin: the
 published Swift and Kotlin SDKs continue to own reporter presentation,
 screenshot masking, diagnostics, durable storage, and upload.
 
-## Upgrading to rc.10
+## Upgrading to rc.11
 
-rc.10 fixes iOS screenshots: a password field added just as the screenshot is
-taken is now masked, and React Native borders no longer leave grey bands inside
-views and inputs. No configuration change is needed when upgrading from rc.9. See
-the [rc.10 release notes](../../docs/releases/0.0.1-rc.10.md).
+rc.11 needs `react-native-nitro-modules` 0.37.2 or a later 0.37 version, so
+upgrade both packages together with the command below. No configuration change is
+needed when upgrading from rc.9 or rc.10. See the
+[rc.11 release notes](../../docs/releases/0.0.1-rc.11.md).
+
+Since rc.10, a password field added just as an iOS screenshot is taken is masked
+too, and React Native borders no longer leave grey bands in screenshots.
 
 **From `0.0.1-rc.9`, screenshots show ordinary text inputs by default.** Password
 fields and marked regions are still masked. To keep masking every text input, set
@@ -42,8 +45,8 @@ from rc.3:
 npm install --save-exact @crumbsdk/react-native@next react-native-nitro-modules@0.37.2
 ```
 
-Do not use Nitro 0.37.1: an app built with it and Xcode 27
-[crashes at launch on iOS 17 and earlier](https://github.com/margelo/nitro/issues/1652).
+Nitro 0.37.1 no longer satisfies this package. With it, an app built with Xcode 27
+can [crash at launch on iOS 17 and earlier](https://github.com/margelo/nitro/issues/1652).
 
 The `next` channel holds the current preview, and `--save-exact` pins the version
 it resolves to. Do not use `latest` yet: it is an older preview.

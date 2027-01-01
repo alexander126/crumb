@@ -1,6 +1,6 @@
 {
   "name": "@crumbsdk/react-native",
-  "version": "0.0.1-rc.10",
+  "version": "0.0.1-rc.11",
   "description": "React Native adapter for the native Crumb issue-reporting SDK",
   "main": "./lib/module/index.js",
   "types": "./lib/typescript/src/index.d.ts",
@@ -55,7 +55,8 @@
     "test:packaging": "node --test test/packaging/*.test.cjs",
     "test:android-release": "node ../../scripts/heavy-build.mjs 'node --test test/android-release-retention/*.test.mjs && node scripts/verify-android-release-retention.mjs'",
     "pack:check:ios": "node ../../scripts/heavy-build.mjs 'node scripts/verify-pack.mjs --ios'",
-    "pack:check:expo": "node ../../scripts/heavy-build.mjs 'node scripts/verify-expo-consumer.mjs'"
+    "pack:check:expo": "node ../../scripts/heavy-build.mjs 'node scripts/verify-expo-consumer.mjs'",
+    "test:ios-launch": "node ../../scripts/heavy-build.mjs 'node scripts/verify-expo-consumer.mjs --launch-ios 17.5'"
   },
   "keywords": [
     "react-native",
@@ -80,7 +81,7 @@
     "access": "public",
     "registry": "https://registry.npmjs.org/"
   },
-  "crumbNativeVersion": "0.0.1-rc.10",
+  "crumbNativeVersion": "0.0.1-rc.11",
   "devDependencies": {
     "@babel/core": "7.29.7",
     "@eslint/compat": "2.1.0",
@@ -96,18 +97,18 @@
     "eslint-config-prettier": "10.1.8",
     "eslint-plugin-prettier": "5.5.6",
     "jest": "30.2.0",
-    "nitrogen": "0.37.1",
+    "nitrogen": "0.37.2",
     "prettier": "3.8.3",
     "react": "19.2.0",
     "react-native": "0.83.10",
     "react-native-builder-bob": "0.43.0",
-    "react-native-nitro-modules": "0.37.1",
+    "react-native-nitro-modules": "0.37.2",
     "typescript": "6.0.3"
   },
   "peerDependencies": {
     "react": ">=18.0.0",
     "react-native": ">=0.79.0",
-    "react-native-nitro-modules": ">=0.37.1 <0.38.0"
+    "react-native-nitro-modules": ">=0.37.2 <0.38.0"
   },
   "workspaces": [
     "example"

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
+  cpSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -12,8 +13,31 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyOwnedPrivacyBundles } from '../../../scripts/ios-required-reasons.mjs';
+import { findRuntime, readyUrl, verifyLaunch } from './launch-ios.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+// --launch-ios <version> builds the Expo consumer for release and opens it on
+// that iOS. --save-app <directory> builds the same application and keeps it, to
+// be opened with launch-ios.mjs elsewhere. Both skip the bare project, which
+// does not produce an application.
+const launchVersion = option('--launch-ios');
+const saveDirectory = option('--save-app');
+const forLaunch = Boolean(launchVersion || saveDirectory);
+// Fail before the long build when there is nothing to open the app on.
+if (launchVersion) findRuntime(launchVersion);
+const configuration = forLaunch ? 'Release' : 'Debug';
+// React Native 0.81.1 to 0.86 turns off Swift explicit modules, which hides a
+// missing older-iOS symbol. Opening the app proves something only from 0.87 on,
+// so the launch uses the published-package example's versions, whose Expo SDK
+// needs iOS 16.4.
+const launchDependencies = {
+  expo: '58.0.25',
+  'expo-build-properties': '58.0.12',
+  react: '19.3.0',
+  'react-native': '0.88.1',
+};
+const deploymentTarget = forLaunch ? '16.4' : '15.1';
+const bundleId = 'com.crumbsdk.packaging.test';
 const temporary = mkdtempSync(join(tmpdir(), 'crumb-expo-consumer-'));
 if (process.argv.includes('--keep-products')) {
   console.log(`Packed iOS consumer products: ${temporary}`);
@@ -24,6 +48,13 @@ const env = {
   COCOAPODS_DISABLE_STATS: 'true',
   npm_config_cache: join(temporary, 'npm-cache'),
 };
+function option(name) {
+  const index = process.argv.indexOf(name);
+  if (index === -1) return null;
+  const value = process.argv[index + 1];
+  assert.ok(value && !value.startsWith('--'), `${name} needs a value`);
+  return value;
+}
 function run(command, args, cwd) {
   execFileSync(command, args, { cwd, env, stdio: 'inherit' });
 }
@@ -52,6 +83,7 @@ try {
         adapter.devDependencies[name],
       ])
     ),
+    ...(forLaunch ? launchDependencies : {}),
   };
   dependencies['@crumbsdk/react-native'] = `file:${join(temporary, archive)}`;
   writeFileSync(
@@ -70,7 +102,13 @@ try {
   );
   writeFileSync(
     join(consumer, 'index.js'),
-    "import { registerRootComponent } from 'expo';\nimport { Text } from 'react-native';\nimport Crumb from '@crumbsdk/react-native';\nfunction App() { return <Text onPress={() => Crumb.show()}>Crumb packaging check</Text>; }\nregisterRootComponent(App);\n"
+    "import { registerRootComponent } from 'expo';\nimport { Text } from 'react-native';\nimport Crumb from '@crumbsdk/react-native';\nfunction App() { return <Text onPress={() => Crumb.show()}>Crumb packaging check</Text>; }\nregisterRootComponent(App);\n" +
+      // No ingestion URL: Crumb stays local and sends nothing.
+      (forLaunch
+        ? `const report = (result) => fetch(${JSON.stringify(readyUrl)} + '?result=' + encodeURIComponent(result));
+Crumb.start({ projectKey: 'crumb_sdk_test', environment: 'test' }).then(() => report('started'), (error) => report(String(error)));
+`
+        : '')
   );
   writeFileSync(
     join(consumer, 'app.json'),
@@ -79,10 +117,10 @@ try {
         expo: {
           name: 'CrumbPackedConsumer',
           slug: 'crumb-packed-consumer',
-          ios: { bundleIdentifier: 'com.crumbsdk.packaging.test' },
+          ios: { bundleIdentifier: bundleId },
           plugins: [
             '@crumbsdk/react-native',
-            ['expo-build-properties', { ios: { deploymentTarget: '15.1' } }],
+            ['expo-build-properties', { ios: { deploymentTarget } }],
           ],
         },
       },
@@ -124,7 +162,7 @@ try {
         '-scheme',
         'CrumbPackedConsumer',
         '-configuration',
-        'Debug',
+        configuration,
         '-sdk',
         'iphonesimulator',
         '-destination',
@@ -140,18 +178,32 @@ try {
       ],
       consumer
     );
-    verifyOwnedPrivacyBundles(
-      join(temporary, 'build/Build/Products/Debug-iphonesimulator/CrumbPackedConsumer.app'),
-      ['CrumbCore', 'CrumbUI'],
-      'cocoapods'
+    const app = join(
+      temporary,
+      `build/Build/Products/${configuration}-iphonesimulator/CrumbPackedConsumer.app`
     );
+    verifyOwnedPrivacyBundles(app, ['CrumbCore', 'CrumbUI'], 'cocoapods');
+    if (saveDirectory) {
+      cpSync(app, join(resolve(saveDirectory), 'CrumbPackedConsumer.app'), {
+        recursive: true,
+        verbatimSymlinks: true,
+      });
+    }
+    if (launchVersion) await verifyLaunch(app, launchVersion);
     console.log(
       'Standalone packed Expo iOS consumer built; clean prebuild is idempotent and Crumb dependencies are local.'
     );
   }
-  // Exercise the same package from a conventional React Native Podfile too,
-  // without Expo's Podfile plugin or use_expo_modules!.
-  const bare = join(consumer, 'bare-ios');
+  if (!forLaunch) verifyBareConsumer(join(consumer, 'bare-ios'));
+} finally {
+  if (!process.argv.includes('--keep-products')) {
+    rmSync(temporary, { recursive: true, force: true });
+  }
+}
+
+// Exercise the same package from a conventional React Native Podfile too,
+// without Expo's Podfile plugin or use_expo_modules!.
+function verifyBareConsumer(bare) {
   mkdirSync(bare);
   run(
     'ruby',
@@ -216,8 +268,4 @@ end
   console.log(
     'Bare React Native Podfile helper installed the packed dependencies and built the adapter.'
   );
-} finally {
-  if (!process.argv.includes('--keep-products')) {
-    rmSync(temporary, { recursive: true, force: true });
-  }
 }

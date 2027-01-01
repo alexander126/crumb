@@ -5,6 +5,17 @@ Semantic Versioning while the public API is released.
 
 ## [Unreleased]
 
+## [0.0.1-rc.11] - Candidate
+
+See the [rc.11 release notes](docs/releases/0.0.1-rc.11.md). Publication and
+final installation/dogfood checks remain separate release gates.
+
+### Changed
+
+- The React Native package now requires `react-native-nitro-modules` 0.37.2 or a
+  later 0.37 version. With 0.37.1, an app built with Xcode 27 can crash at launch
+  on iOS 17 and earlier. Upgrade Nitro together with Crumb.
+
 ## [0.0.1-rc.10] - Candidate
 
 See the [rc.10 release notes](docs/releases/0.0.1-rc.10.md). Publication and

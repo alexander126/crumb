@@ -26,7 +26,7 @@ const unusedByAndroid = [
   /^packages\/ios\//,
   /^packages\/react-native\/ios\//,
   /^packages\/react-native\/ios-tests\//,
-  /^packages\/react-native\/scripts\/(?:prepare-ios\.mjs|verify-expo-consumer\.mjs|ios\.rb|PLCrashReporter\.podspec)$/,
+  /^packages\/react-native\/scripts\/(?:prepare-ios\.mjs|verify-expo-consumer\.mjs|launch-ios\.mjs|ios\.rb|PLCrashReporter\.podspec)$/,
   /^packages\/react-native\/CrumbReactNative\.podspec$/,
   /^CrumbSDK[A-Za-z]*\.podspec$/,
   /^Package\.swift$/,

@@ -116,8 +116,8 @@ longer needs them, list them with `npm run clean:builds` and delete them with
 
 - Treat the computer's CPU, memory, and disk as shared too. Run one heavy native
   build at a time across all sessions and worktrees. `npm run release:check` and
-  the React Native package's example-build, `pack:check:ios`, `pack:check:expo`
-  and `test:android-release` scripts wait for each other and stop when disk is
+  the React Native package's example-build, `pack:check:ios`, `pack:check:expo`,
+  `test:ios-launch` and `test:android-release` scripts wait for each other and stop when disk is
   low; do not bypass that with direct `xcodebuild` or Gradle calls.
 - Use one booted simulator or emulator per task, and shut down the ones you
   booted when the task ends. Leave devices that another task booted alone.
