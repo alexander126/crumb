@@ -6,7 +6,7 @@ and report upload.
 
 ## Install in an application
 
-The current public preview is `0.0.1-rc.9`.
+The current public preview is `0.0.1-rc.10`.
 
 - Swift Package Manager (preferred): add `https://github.com/crumbsdk/crumb.git` at the
   exact release and link both `CrumbCore` and `CrumbUI`.

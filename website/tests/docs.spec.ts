@@ -105,7 +105,9 @@ test("code and page Markdown can be copied, including the hidden setup alternati
     .click();
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-    .toContain("@crumbsdk/react-native@0.0.1-rc.9");
+    .toContain(
+      "@crumbsdk/react-native@0.0.1-rc.10 react-native-nitro-modules@0.37.2",
+    );
   await page
     .getByRole("button", { name: "Copy Markdown", exact: true })
     .click();
