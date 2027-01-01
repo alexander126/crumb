@@ -23,11 +23,16 @@ instead of the Expo plugin.
 
 ## An iOS app crashes at launch on iOS 17 or earlier
 
-This affects React Native and Expo apps built with Xcode 27 and
+This can affect React Native and Expo apps built with Xcode 27 and
 `react-native-nitro-modules@0.37.1`. The app closes before any JavaScript runs,
 and the crash report says `Symbol not found` and names
 `__from_native_exception_pointer`. It is a
 [known Nitro problem](https://github.com/margelo/nitro/issues/1652), fixed in 0.37.2.
+
+The crash was seen with React Native 0.87 and later. React Native 0.81.1 to 0.86
+turns off the Xcode setting behind it in its default setup, so those apps may open
+normally now and crash after a React Native upgrade. Use the fixed version either
+way.
 
 Install the fixed version, then run `pod install` (or Expo prebuild) again and
 rebuild the app:
@@ -36,7 +41,8 @@ rebuild the app:
 npm install --save-exact react-native-nitro-modules@0.37.2
 ```
 
-iOS 18 and later are not affected.
+Crumb 0.0.1-rc.11 and later require the fixed version. iOS 18 and later are not
+affected.
 
 ## A submitted report is missing
 

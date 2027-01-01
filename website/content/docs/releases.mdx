@@ -5,12 +5,17 @@ description: "Know which instructions work with your installed SDK."
 
 ## Published preview
 
-The quickstarts target published **0.0.1-rc.10**, a prerelease rather than stable
+The quickstarts target published **0.0.1-rc.11**, a prerelease rather than stable
 0.0.1. Native iOS uses Swift Package Manager; Android uses Maven
-Central; React Native/Expo uses `@crumbsdk/react-native@0.0.1-rc.10` with Nitro
+Central; React Native/Expo uses `@crumbsdk/react-native@0.0.1-rc.11` with Nitro
 `0.37.2`.
 
-**rc.10 fixes iOS screenshots.** A password field or marked region that the app
+**rc.11 needs Nitro 0.37.2 in React Native and Expo apps.** With 0.37.1, an app
+built with Xcode 27 [can crash at launch on iOS 17 and earlier](/docs/troubleshooting#an-ios-app-crashes-at-launch-on-ios-17-or-earlier).
+Otherwise it behaves like rc.10. Read the
+[rc.11 release notes](https://github.com/crumbsdk/crumb/blob/main/docs/releases/0.0.1-rc.11.md).
+
+**rc.10 fixed iOS screenshots.** A password field or marked region that the app
 added just as the screenshot was taken could be captured unmasked, so apps on
 rc.9 or earlier should upgrade. Borders in React Native apps also no longer leave
 grey bands. Read the
@@ -34,18 +39,18 @@ move to `crumb-react-native`. The
 and [rc.5](https://github.com/crumbsdk/crumb/blob/main/docs/releases/0.0.1-rc.5.md)
 notes remain available for earlier upgrades.
 
-rc.10 is not on CocoaPods, which stopped accepting new versions on
+rc.11 is not on CocoaPods, which stopped accepting new versions on
 2 December 2026. The last version there is rc.8, as `CrumbSDK`, with
 `CrumbSDKCore` and `CrumbSDKUI`. Native iOS apps need Swift Package Manager for
-rc.10. React Native rc.10 does not install Crumb from CocoaPods; it
+rc.11. React Native rc.11 does not install Crumb from CocoaPods; it
 bundles its iOS dependencies and requires the Expo plugin or bare-app Podfile
 helper in the quickstart.
 
-The standalone source-map CLI is published at rc.10. The React Native package
+The standalone source-map CLI is published at rc.11. The React Native package
 already includes its compatible, pinned rc.8 uploader; most apps do not need a
 second Crumb package. npm prereleases use `next`; use exact quickstart versions.
 
-| Capability                                                                             | Earlier rc.3             | Published rc.10                        |
+| Capability                                                                             | Earlier rc.3             | Published rc.11                        |
 | -------------------------------------------------------------------------------------- | ------------------------ | -------------------------------------- |
 | Native reporter, foreground shake, screenshot masking, durable submission and upload   | Available                | Available                              |
 | React Native `Crumb.log` and optional warn/error console capture                       | Available                | Available                              |
@@ -56,17 +61,17 @@ second Crumb package. npm prereleases use `next`; use exact quickstart versions.
 | React Navigation, Expo Router and manual screen labels                                 | Not included             | Included; configure explicitly         |
 | React Native bundled iOS dependencies and Expo config plugin                           | Not included             | Included; configure explicitly         |
 | Guided setup and automatic release source-map hooks                                    | Not included             | Included; configure explicitly         |
-| Source-map upload CLI                                                                  | No published CLI assumed | Published rc.10; adapter includes rc.8 |
+| Source-map upload CLI                                                                  | No published CLI assumed | Published rc.11; adapter includes rc.8 |
 
-The [published rc.10 release](https://github.com/crumbsdk/crumb/releases/tag/0.0.1-rc.10),
-[React Native npm package](https://www.npmjs.com/package/@crumbsdk/react-native/v/0.0.1-rc.10)
-and [source-map CLI](https://www.npmjs.com/package/@crumbsdk/source-maps/v/0.0.1-rc.10)
+The [published rc.11 release](https://github.com/crumbsdk/crumb/releases/tag/0.0.1-rc.11),
+[React Native npm package](https://www.npmjs.com/package/@crumbsdk/react-native/v/0.0.1-rc.11)
+and [source-map CLI](https://www.npmjs.com/package/@crumbsdk/source-maps/v/0.0.1-rc.11)
 are the distribution references. A future main-branch version string does not
 establish publication.
 
 ## Using optional features
 
-Guides describe the published rc.10 preview SDK and the configuration each feature
+Guides describe the published rc.11 preview SDK and the configuration each feature
 needs. Finish the first-report quickstart before adding optional collection.
 Publication does not establish compatibility with every host app, device or
 update pipeline. Verify your own release builds and preserve explicit raw stacks

@@ -1,19 +1,19 @@
 # Install Crumb
 
-The published preview is **0.0.1-rc.10**. The full public documentation now lives
+The published preview is **0.0.1-rc.11**. The full public documentation now lives
 in the [Fumadocs site](../website/README.md), with three quickstarts and separate
 feature guides. Preview features on the SDK main branch are not necessarily in
 the published packages; check [release availability](../website/content/docs/releases.mdx).
 Since rc.9, ordinary text inputs are no longer masked in screenshots by default.
-Read the [rc.10 release notes](releases/0.0.1-rc.10.md) before upgrading, and the
+Read the [rc.11 release notes](releases/0.0.1-rc.11.md) before upgrading, and the
 [rc.7 migration notes](releases/0.0.1-rc.7.md) first when coming from rc.6 or
 earlier.
 
 ## Native iOS
 
 Use Swift Package Manager with `https://github.com/crumbsdk/crumb.git` at
-exact version `0.0.1-rc.10`, linking both CrumbCore and CrumbUI. Requires iOS 15
-or newer. rc.10 is available through SPM only. The last version on CocoaPods is
+exact version `0.0.1-rc.11`, linking both CrumbCore and CrumbUI. Requires iOS 15
+or newer. rc.11 is available through SPM only. The last version on CocoaPods is
 `pod "CrumbSDK", "0.0.1-rc.8"`, which stays installable: CocoaPods stopped
 accepting new versions on 2 December 2026.
 
@@ -22,7 +22,7 @@ installation, startup, invocation, masking, verification and troubleshooting.
 
 ## Native Android
 
-Add `com.crumbsdk:crumb-ui:0.0.1-rc.10` from Maven Central. Requires Android API
+Add `com.crumbsdk:crumb-ui:0.0.1-rc.11` from Maven Central. Requires Android API
 26 or newer and Java 17 bytecode.
 
 Follow the [Android quickstart](../website/content/docs/quickstarts/android.mdx)
@@ -34,12 +34,12 @@ single-process, so the SDK refuses to run in a secondary process declared with
 
 ## React Native
 
-Install `@crumbsdk/react-native@0.0.1-rc.10` with
+Install `@crumbsdk/react-native@0.0.1-rc.11` with
 `react-native-nitro-modules@0.37.2`. Requires React Native 0.79+, iOS 15.1+ and
 Android API 26+.
 
 Run `npx --no-install crumb setup` for guided configuration, or follow the manual
-steps in the quickstart. rc.10 bundles its iOS dependencies: Expo needs the Crumb
+steps in the quickstart. rc.11 bundles its iOS dependencies: Expo needs the Crumb
 config plugin, and bare iOS apps need the supplied Podfile helper. Rebuild the
 native app after installation. The source-map uploader is included automatically.
 
