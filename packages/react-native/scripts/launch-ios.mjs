@@ -4,13 +4,20 @@ import { createServer } from 'node:http';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const launchTimeoutMs = 180_000;
+// The first boot of a new simulator can take minutes on a CI machine.
+const simctlTimeoutMs = 600_000;
+const readyPort = 48_291;
+// Built into the application, which may be opened by another process or machine
+// than the one that built it, so the address is fixed.
+export const readyUrl = `http://localhost:${readyPort}/crumb`;
 
 // A build that succeeds can still fail to open: dyld aborts an app that needs a
 // symbol the older iOS does not have. Only a real launch on that iOS shows it.
 // The application reports back over loopback once JavaScript has started Crumb.
-export async function startReadySignal() {
+async function startReadySignal() {
   let settle;
   const received = new Promise((resolve) => (settle = resolve));
   const server = createServer((request, response) => {
@@ -20,10 +27,9 @@ export async function startReadySignal() {
   });
   await new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(0, '127.0.0.1', resolve);
+    server.listen(readyPort, '127.0.0.1', resolve);
   });
   return {
-    url: `http://localhost:${server.address().port}/crumb`,
     received,
     close() {
       server.closeAllConnections();
@@ -44,25 +50,33 @@ export function findRuntime(version) {
   );
   assert.ok(
     runtime,
-    `No iOS ${version} simulator runtime. Install it with: xcodebuild -downloadPlatform iOS -buildVersion ${version}`
+    `No iOS ${version} simulator runtime. Install it in Xcode, Settings, Components.`
   );
   return runtime;
 }
 
-export async function verifyLaunch({ app, bundleId, runtime, signal }) {
+export async function verifyLaunch(app, version) {
+  const runtime = findRuntime(version);
+  const bundleId = execFileSync(
+    'plutil',
+    ['-extract', 'CFBundleIdentifier', 'raw', join(app, 'Info.plist')],
+    { encoding: 'utf8' }
+  ).trim();
   const deviceType = runtime.supportedDeviceTypes.find(
     (candidate) => candidate.productFamily === 'iPhone'
   );
   assert.ok(deviceType, `No iPhone simulator supports iOS ${runtime.version}`);
-  // A simulator of its own, so a developer's simulators are never touched.
-  const device = simctl([
-    'create',
-    'Crumb launch check',
-    deviceType.identifier,
-    runtime.identifier,
-  ]).trim();
+  const signal = await startReadySignal();
+  let device;
   let timer;
   try {
+    // A simulator of its own, so a developer's simulators are never touched.
+    device = simctl([
+      'create',
+      'Crumb launch check',
+      deviceType.identifier,
+      runtime.identifier,
+    ]).trim();
     simctl(['bootstatus', device, '-b']);
     simctl(['install', device, app]);
     const launchedAt = Date.now();
@@ -83,7 +97,17 @@ export async function verifyLaunch({ app, bundleId, runtime, signal }) {
     );
   } finally {
     clearTimeout(timer);
+    signal.close();
+    if (device) deleteSimulator(device);
+  }
+}
+
+// A failed cleanup must not replace the reason the app did not open.
+function deleteSimulator(device) {
+  try {
     simctl(['delete', device]);
+  } catch (error) {
+    console.warn(`Could not delete simulator ${device}: ${error.message}`);
   }
 }
 
@@ -91,6 +115,7 @@ function simctl(args) {
   return execFileSync('xcrun', ['simctl', ...args], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'inherit'],
+    timeout: simctlTimeoutMs,
   });
 }
 
@@ -113,4 +138,17 @@ function crashReason(app, since) {
   } catch (error) {
     return ` The crash report could not be read: ${error.message}`;
   }
+}
+
+// node scripts/launch-ios.mjs <application> <iOS version>
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  const [app, version] = process.argv.slice(2);
+  assert.ok(
+    app && version,
+    'Usage: launch-ios.mjs <application> <iOS version>'
+  );
+  await verifyLaunch(app, version);
 }
