@@ -3,9 +3,9 @@ title: "iOS"
 description: "Send your first native report with Swift Package Manager."
 ---
 
-This quickstart uses **0.0.1-rc.9**, the published preview, and requires **iOS 15 or newer**. Build with **Swift 6 / Xcode 16 or newer**, as required by the package manifest. Install the UI product as well as Core so the app can show the reporter.
+This quickstart uses **0.0.1-rc.10**, the published preview, and requires **iOS 15 or newer**. Build with **Swift 6 / Xcode 16 or newer**, as required by the package manifest. Install the UI product as well as Core so the app can show the reporter.
 
-Use Swift Package Manager: rc.9 is not on CocoaPods. CocoaPods [stopped accepting new versions](https://blog.cocoapods.org/CocoaPods-Specs-Repo/) on 2 December 2026, so rc.8 is the last Crumb version there; it stays installable. SPM installations are independent of that registry.
+Use Swift Package Manager: rc.10 is not on CocoaPods. CocoaPods [stopped accepting new versions](https://blog.cocoapods.org/CocoaPods-Specs-Repo/) on 2 December 2026, so rc.8 is the last Crumb version there; it stays installable. SPM installations are independent of that registry.
 
 ## 1. Install the SDK
 
@@ -18,14 +18,14 @@ In Xcode, select **File → Add Package Dependencies** and enter:
 https://github.com/crumbsdk/crumb.git
 ```
 
-Choose the exact version `0.0.1-rc.9`. Add both **CrumbCore** and **CrumbUI** to your application target.
+Choose the exact version `0.0.1-rc.10`. Add both **CrumbCore** and **CrumbUI** to your application target.
 
 For a manifest-managed project, add the dependency:
 
 ```swift
 .package(
     url: "https://github.com/crumbsdk/crumb.git",
-    exact: "0.0.1-rc.9"
+    exact: "0.0.1-rc.10"
 )
 ```
 
@@ -39,7 +39,7 @@ Then add these products to the target dependencies:
 </Tab>
 <Tab value="CocoaPods">
 
-CocoaPods has rc.8, not rc.9. rc.8 masks every text input in screenshots by
+CocoaPods has rc.8, not rc.10. rc.8 masks every text input in screenshots by
 default and shows a review step before sending, so some guides here do not match
 it. Prefer SPM, and do not mix SPM and CocoaPods Crumb products in the same app.
 

@@ -6,10 +6,12 @@ engineer can inspect without asking the reporter to recreate basic context.
 
 [Website](https://www.crumbsdk.com/) · [Documentation](https://docs.crumbsdk.com/) · [Changelog](CHANGELOG.md)
 
-> **Published preview: 0.0.1-rc.9.** Screenshots now show ordinary text inputs
-> by default; password fields and marked regions are still masked. Read the
-> [release notes](docs/releases/0.0.1-rc.9.md) before upgrading.
-> rc.9 is not on CocoaPods, where rc.8 is the last version.
+> **Published preview: 0.0.1-rc.10.** It fixes an iOS gap that could leave a
+> password field unmasked in a screenshot, so upgrade from rc.9 or earlier. Read
+> the [release notes](docs/releases/0.0.1-rc.10.md) first.
+> Since rc.9, screenshots show ordinary text inputs by default; password fields
+> and marked regions are still masked.
+> rc.10 is not on CocoaPods, where rc.8 is the last version.
 > Upgrading from rc.6 or earlier: reports queued before the upgrade are not
 > uploaded automatically, so read the [rc.7 migration notes](docs/releases/0.0.1-rc.7.md)
 > first.
@@ -17,13 +19,13 @@ engineer can inspect without asking the reporter to recreate basic context.
 
 ## Install Crumb
 
-The current public preview is `0.0.1-rc.9`.
+The current public preview is `0.0.1-rc.10`.
 
 | Application | Install | Full quickstart |
 | --- | --- | --- |
-| React Native & Expo | `@crumbsdk/react-native@0.0.1-rc.9` + Nitro `0.37.1` | [React Native, including Expo](website/content/docs/quickstarts/react-native.mdx) |
-| Native iOS | SPM at exact tag `0.0.1-rc.9` (CocoaPods stops at `0.0.1-rc.8`) | [iOS](website/content/docs/quickstarts/ios.mdx) |
-| Native Android | `com.crumbsdk:crumb-ui:0.0.1-rc.9` from Maven Central | [Android](website/content/docs/quickstarts/android.mdx) |
+| React Native & Expo | `@crumbsdk/react-native@0.0.1-rc.10` + Nitro `0.37.2` | [React Native, including Expo](website/content/docs/quickstarts/react-native.mdx) |
+| Native iOS | SPM at exact tag `0.0.1-rc.10` (CocoaPods stops at `0.0.1-rc.8`) | [iOS](website/content/docs/quickstarts/ios.mdx) |
+| Native Android | `com.crumbsdk:crumb-ui:0.0.1-rc.10` from Maven Central | [Android](website/content/docs/quickstarts/android.mdx) |
 
 Each guide covers installation, configuration, invocation, verification and
 troubleshooting. Expo Go is unsupported because Crumb includes native code.
@@ -33,7 +35,7 @@ for exact package identities.
 
 ## Current status
 
-The quickstarts target published rc.9. Optional crash capture, rendering and
+The quickstarts target published rc.10. Optional crash capture, rendering and
 source-map features require explicit configuration; publication does not establish
 compatibility with every host application.
 

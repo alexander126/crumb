@@ -21,6 +21,23 @@ lockfile and unrelated dependencies intact. Bare apps use the
 [bundled Podfile helper](/docs/quickstarts/react-native#2-build-the-native-app)
 instead of the Expo plugin.
 
+## An iOS app crashes at launch on iOS 17 or earlier
+
+This affects React Native and Expo apps built with Xcode 27 and
+`react-native-nitro-modules@0.37.1`. The app closes before any JavaScript runs,
+and the crash report says `Symbol not found` and names
+`__from_native_exception_pointer`. It is a
+[known Nitro problem](https://github.com/margelo/nitro/issues/1652), fixed in 0.37.2.
+
+Install the fixed version, then run `pod install` (or Expo prebuild) again and
+rebuild the app:
+
+```sh
+npm install --save-exact react-native-nitro-modules@0.37.2
+```
+
+iOS 18 and later are not affected.
+
 ## A submitted report is missing
 
 A locally saved report is not yet proof of upload. Check these in order:

@@ -39,8 +39,11 @@ using your app’s package manager. Preserve the native setup below when upgradi
 from rc.3:
 
 ```sh
-npm install --save-exact @crumbsdk/react-native@next react-native-nitro-modules@0.37.1
+npm install --save-exact @crumbsdk/react-native@next react-native-nitro-modules@0.37.2
 ```
+
+Do not use Nitro 0.37.1: an app built with it and Xcode 27
+[crashes at launch on iOS 17 and earlier](https://github.com/margelo/nitro/issues/1652).
 
 The `next` channel holds the current preview, and `--save-exact` pins the version
 it resolves to. Do not use `latest` yet: it is an older preview.
