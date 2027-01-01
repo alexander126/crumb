@@ -6,7 +6,7 @@ storage, and report upload.
 
 ## Install in an application
 
-The current public preview is `0.0.1-rc.10`. Add Maven Central and the UI
+The current public preview is `0.0.1-rc.11`. Add Maven Central and the UI
 artifact; Core is included transitively:
 
 ```kotlin
@@ -16,7 +16,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.crumbsdk:crumb-ui:0.0.1-rc.10")
+    implementation("com.crumbsdk:crumb-ui:0.0.1-rc.11")
 }
 ```
 
@@ -86,7 +86,7 @@ accountNumberView.maskInCrumbScreenshots()
 ```
 
 The same interface can mask a whole `ComposeView` or `WebView`; Crumb does not
-inspect individual composables or DOM elements in `0.0.1-rc.10`. See the
+inspect individual composables or DOM elements in `0.0.1-rc.11`. See the
 [screenshot artifact contract](../../docs/contracts/screenshot-artifacts.md)
 for the complete boundary.
 
