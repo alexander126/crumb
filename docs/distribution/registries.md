@@ -136,7 +136,9 @@ Run `yarn test:packaging`, `yarn pack:check` and, on macOS,
 `yarn pack:check:ios` from `packages/react-native`. The last check extracts a
 real npm archive outside the checkout, uses an empty local spec repository,
 rejects any resolved spec-repository dependencies and builds the native iOS
-products for the simulator. Expo CI uses the public config plugin instead of
+products for the simulator. `yarn test:ios-launch` builds the same archive into an
+Expo app and opens it on an iOS 17.5 simulator; run it with the newest Xcode,
+because that is where a missing older-iOS symbol shows. Expo CI uses the public config plugin instead of
 source-checkout pod overrides. Keep `crumbNativeVersion`, root `VERSION`,
 Swift source version and packaged sources aligned when preparing a release.
 

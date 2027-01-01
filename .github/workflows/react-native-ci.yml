@@ -171,6 +171,38 @@ jobs:
       - run: yarn pack:check:ios
       - run: yarn pack:check:expo
 
+  # A successful build does not show that the app opens. Built with Xcode 27, an
+  # app can need a symbol that iOS 17 lacks and abort before JavaScript runs, so
+  # this opens the packed Expo consumer there. That needs the Xcode 27 image,
+  # which has no iOS 17 simulator of its own.
+  ios-launch:
+    needs: [tested-tree, changes]
+    # Anything but an explicit "false", including a failed changes job, runs this.
+    if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' && needs.changes.outputs.ios != 'false' }}
+    runs-on: xcode-27
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: packages/react-native
+    steps:
+      - uses: actions/checkout@v6
+      - name: Record the Xcode version this build uses
+        run: xcodebuild -version
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: yarn install --immutable
+      - run: yarn nitrogen
+      - run: yarn prepare
+      - name: Download pinned PLCrashReporter with the workflow token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node ../../scripts/fetch-crash-reporter.mjs
+      - name: Install the iOS 17.5 simulator
+        run: xcodebuild -downloadPlatform iOS -buildVersion 17.5
+      - run: yarn test:ios-launch
+
   # The source-linked demo needs its own build and nothing from the packed consumers.
   ios-example:
     needs: [tested-tree, changes]
@@ -201,7 +233,7 @@ jobs:
       - run: yarn example build:ios COMPILER_INDEX_STORE_ENABLE=NO
 
   record-tested-tree:
-    needs: [package, android-example, ios-packed, ios-example]
+    needs: [package, android-example, ios-packed, ios-launch, ios-example]
     # A platform job skipped as unaffected is fine; a failed or cancelled one is not.
     if: ${{ github.event_name == 'pull_request' && !cancelled() && !failure() }}
     runs-on: ubuntu-latest
